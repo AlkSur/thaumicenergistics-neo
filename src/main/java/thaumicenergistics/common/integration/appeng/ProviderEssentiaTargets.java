@@ -33,6 +33,8 @@ public final class ProviderEssentiaTargets {
         if (grid == null || target == null || !(target instanceof IAspectContainer)
                 && EssentiaEndpoints.transport(target, face) == null) return original;
         if (original instanceof ThEEssentiaPushTarget || original instanceof ThECompositePushTarget) return original;
+        // The infusion driver takes the whole pattern, essentia included, through its own ME storage intake.
+        if (target instanceof thaumicenergistics.common.tiles.TileInfusionDriver) return original;
         var essentia = new ThEEssentiaPushTarget(grid, source, target, face, enabled);
         return original == null ? essentia : new ThECompositePushTarget(original, essentia);
     }

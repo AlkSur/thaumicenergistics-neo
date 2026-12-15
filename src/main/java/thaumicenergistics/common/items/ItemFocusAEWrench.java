@@ -9,13 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.ClipContext;
@@ -25,26 +20,22 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
-import thaumcraft.common.items.TCFunctionalItems;
-import thaumcraft.common.vis.TCVisHelper;
+import thaumcraft.api.visnet.ItemVis;
+import thaumcraft.api.wands.WandApi;
+import thaumcraft.api.wands.WandFocusItem;
 import thaumicenergistics.common.blocks.ThEWrenchHandler;
 
-public class ItemFocusAEWrench extends TCFunctionalItems.FocusItem {
+public class ItemFocusAEWrench extends WandFocusItem {
 
     private static final AspectList CAST_COST = new AspectList().add(Aspect.FIRE, 10).add(Aspect.AIR, 10);
 
     public ItemFocusAEWrench() {
-        super(TCFunctionalItems.FocusEffect.FIRE, new Properties().stacksTo(1));
+        super(new Properties().stacksTo(1));
     }
 
     @Override
     public int focusColor(ItemStack stack, float animationTicks) {
         return Aspect.ENERGY.getColor();
-    }
-
-    @Override
-    public TCFunctionalItems.FocusCastingAnimation castingAnimation(ItemStack stack) {
-        return TCFunctionalItems.FocusCastingAnimation.WAVE;
     }
 
     @Override
@@ -67,29 +58,6 @@ public class ItemFocusAEWrench extends TCFunctionalItems.FocusItem {
     }
 
     @Override
-    public boolean castContinuousFromWand(Level level, Player player, ItemStack wandStack,
-                                          TCFunctionalItems.WandCastingItem wand, int remainingUseDuration) {
-        return false;
-    }
-
-    @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-        InteractionHand otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        ItemStack other = player.getItemInHand(otherHand);
-        Item item = other.getItem();
-        if (item instanceof TCFunctionalItems.WandCastingItem wand) {
-            if (!level.isClientSide && wand.installFocus(other, stack, player)) {
-                level.playSound(null, player.blockPosition(),
-                        SoundEvents.ITEM_FRAME_ADD_ITEM,
-                        SoundSource.PLAYERS, 0.45f, 1.2f);
-            }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
-        }
-        return InteractionResultHolder.pass(stack);
-    }
-
-    @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         AspectList cost = this.visCost(stack);
         MutableComponent costLine = Component.translatable(
@@ -97,7 +65,7 @@ public class ItemFocusAEWrench extends TCFunctionalItems.FocusItem {
                 .append(":").withStyle(ChatFormatting.GRAY);
         for (Aspect aspect : cost.aspects()) {
             costLine = costLine.append(Component.literal(
-                            " " + TCVisHelper.formatCentivis(cost.amount(aspect)))
+                            " " + ItemVis.format(cost.amount(aspect)))
                     .withStyle(style -> style.withColor(aspect.color())));
         }
         tooltip.add(costLine);
@@ -105,9 +73,8 @@ public class ItemFocusAEWrench extends TCFunctionalItems.FocusItem {
     }
 
     @Override
-    public boolean castFromWand(Level level, Player player, ItemStack wandStack,
-                                TCFunctionalItems.WandCastingItem wand) {
-        ItemStack focusStack = wand.getFocus(wandStack);
+    public boolean castFromWand(Level level, Player player, ItemStack wandStack) {
+        ItemStack focusStack = WandApi.getFocus(wandStack);
         if (focusStack.getItem() != this) {
             return false;
         }
@@ -135,7 +102,7 @@ public class ItemFocusAEWrench extends TCFunctionalItems.FocusItem {
         }
 
         AspectList cost = this.visCost(focusStack);
-        if (!wand.consumeVisCost(wandStack, player, cost, false)) {
+        if (!WandApi.consumeVis(wandStack, player, cost, false)) {
             player.displayClientMessage(
                     Component.translatable("message.thaumcraft.wand.not_enough_vis"), true);
             return false;
@@ -144,7 +111,7 @@ public class ItemFocusAEWrench extends TCFunctionalItems.FocusItem {
 
         if (handled) {
             // Pay only for an action that happened: a refused dismantle used to cost vis anyway (TEG-16).
-            wand.consumeVisCost(wandStack, player, cost, true);
+            WandApi.consumeVis(wandStack, player, cost, true);
             spawnBeamParticles(level, player, pos);
             return true;
         }

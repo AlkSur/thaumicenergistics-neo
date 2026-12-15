@@ -51,6 +51,9 @@ public class ContainerEssentiaLevelEmitter extends UpgradeableMenu<EssentiaLevel
         if (cm.hasSetting(Settings.REDSTONE_EMITTER)) {
             this.setRedStoneMode(cm.getSetting(Settings.REDSTONE_EMITTER));
         }
+        if (cm.hasSetting(Settings.CRAFT_VIA_REDSTONE)) {
+            this.setCraftingMode(cm.getSetting(Settings.CRAFT_VIA_REDSTONE));
+        }
     }
 
     @Override

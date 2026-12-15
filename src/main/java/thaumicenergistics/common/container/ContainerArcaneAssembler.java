@@ -276,7 +276,8 @@ public class ContainerArcaneAssembler extends AbstractContainerMenu {
     @Override public ItemStack quickMoveStack(Player player, int index) {
         ItemStack result = ItemStack.EMPTY;
         Slot slot = slots.get(index);
-        if (slot == null || !slot.hasItem()) return result;
+        // Display slots hand out the machine's live stacks: never move out of a slot that cannot be picked up.
+        if (slot == null || !slot.hasItem() || !slot.mayPickup(player)) return result;
         ItemStack stack = slot.getItem();
         result = stack.copy();
 

@@ -18,7 +18,7 @@ item_ids:
 
 ## 源质访问卡
 
-<ItemLink id="thaumicenergistics:essentia_upgrade_card" /> 可装进 AE2 的输入总线、输出总线或接口（装有 ExtendedAE 时也包括它的扩展总线和接口），
+<ItemLink id="thaumicenergistics:essentia_upgrade_card" /> 可装进 AE2 的输入总线、输出总线或接口（装有 ExtendedAE 时也包括它的扩展总线和接口，以及精确、标签、模组存储总线；AE2 闪电科技的过载接口，水晶科学的末影接口、陨石和谐振样板供应器，以及 Applied Create 的样板供应器也可以装），
 之后该设备会在网络和所对的神秘时代方块之间搬运源质。整合包可通过物品标签 `thaumicenergistics:essentia_card_hosts` 添加可装卡的设备。
 
 ## 源质供应器

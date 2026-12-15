@@ -1,0 +1,23 @@
+{
+  "type": "thaumcraft:infusion",
+  "research": "INFUSIONDRIVER",
+  "order": 304,
+  "instability": 4,
+  "aspects": {
+    "machina": 48,
+    "praecantatio": 32,
+    "ordo": 24,
+    "motus": 16
+  },
+  "central": "thaumicenergistics:infusion_provider",
+  "components": [
+    "ae2:pattern_provider",
+    "ae2:pattern_provider",
+    "thaumicenergistics:mystic_processor",
+    "thaumicenergistics:mystic_processor",
+    "thaumcraft:order_shard",
+    "thaumcraft:air_shard",
+    "thaumcraft:salis_mundus"
+  ],
+  "result": "thaumicenergistics:infusion_driver"
+}

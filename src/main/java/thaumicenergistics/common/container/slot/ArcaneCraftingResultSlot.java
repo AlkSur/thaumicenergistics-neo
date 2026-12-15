@@ -19,11 +19,11 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.crafting.IArcaneRecipe;
-import thaumcraft.common.items.TCFunctionalItems;
-import thaumcraft.common.lib.crafting.ThaumcraftCraftingManager;
+import thaumcraft.api.wands.WandApi;
 import thaumicenergistics.common.container.ContainerArcaneCraftingTerminal;
 
 /**
@@ -50,6 +50,15 @@ public class ArcaneCraftingResultSlot extends CraftingTermSlot {
         this.energySrc = energySrc;
         this.mySrc = mySrc;
         this.craftingGrid = craftingGridInv;
+    }
+
+    /** Vanilla grid crafts use the recipe shown, which is the player's Polymorph choice when it is installed (S2). */
+    @Override
+    protected net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe> findRecipe(
+            net.minecraft.world.item.crafting.CraftingInput input, net.minecraft.world.level.Level level) {
+        if (container == null) return super.findRecipe(input, level);
+        return thaumicenergistics.common.integration.polymorph.CraftingRecipes
+                .find(container, input, level, container.getPlayerInventory().player).orElse(null);
     }
 
     @Override
@@ -81,7 +90,7 @@ public class ArcaneCraftingResultSlot extends CraftingTermSlot {
         var level = who.level();
         if (level.isClientSide()) return;
 
-        IArcaneRecipe recipe = ThaumcraftCraftingManager.findMatchingArcaneRecipeEntry(grid.toContainer(), who);
+        IArcaneRecipe recipe = ThaumcraftApi.findArcaneRecipe(grid.toContainer(), who);
         if (recipe == null) {
             return;
         }
@@ -116,21 +125,21 @@ public class ArcaneCraftingResultSlot extends CraftingTermSlot {
             if (result.isEmpty() || !target.simulateAdd(result).isEmpty()) break;
 
             AspectList centivisCost = centivisCost(recipe, craftContainer);
-            TCFunctionalItems.WandCastingItem wand = null;
+            boolean wand = false;
             ItemStack wandStack = ItemStack.EMPTY;
             if (!centivisCost.isEmpty()) {
                 wandStack = container.liveWand();
-                if (!(wandStack.getItem() instanceof TCFunctionalItems.WandCastingItem w)
-                        || !thaumcraft.common.blockentities.ArcaneWorkbenchBlockEntity.isValidWand(wandStack)
-                        || !w.consumeVisCost(wandStack, who, centivisCost, false, true)) {
+                if (!WandApi.isWand(wandStack)
+                        || !WandApi.fitsArcaneWorkbench(wandStack)
+                        || !WandApi.consumeVis(wandStack, who, centivisCost, false, true)) {
                     break;
                 }
-                wand = w;
+                wand = true;
             }
 
             NonNullList<ItemStack> remainders = recipe.getRemainingItems(craftContainer);
-            if (wand != null) {
-                if (!wand.consumeVisCost(wandStack, who, centivisCost, true, true)) break;
+            if (wand) {
+                if (!WandApi.consumeVis(wandStack, who, centivisCost, true, true)) break;
                 wandPaid = true;
             }
 

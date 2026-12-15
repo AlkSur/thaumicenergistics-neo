@@ -6,3 +6,12 @@ pluginManagement {
 }
 
 rootProject.name = "thaumicenergistics-neo"
+
+// Builds against the Thaumcraft source next to this addon; -Pthaumcraft_frozen uses library/thaumcraft-<version>.jar.
+def thaumcraftSource = providers.gradleProperty('thaumcraft_frozen').isPresent() ? null
+        : providers.gradleProperty('thaumcraft_source_project').orElse('../thaumcraft').get()
+if (thaumcraftSource) {
+    includeBuild(thaumcraftSource) {
+        dependencySubstitution { substitute module('thaumcraft:thaumcraft') using project(':') }
+    }
+}

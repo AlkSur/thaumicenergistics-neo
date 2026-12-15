@@ -1,5 +1,5 @@
 {
-  "credit": "Model and textures from the supplied golem_backpack_thaum - Converted.bbmodel; geometry and loader adapted from Thaumic Energistics: CE, MIT; attachment adapted for LegacyGolemModel in Minecraft 1.21.1",
+  "credit": "Model and textures from the supplied golem_backpack_thaum - Converted.bbmodel; geometry and loader adapted from Thaumic Energistics: CE, MIT; attachment adapted for Tc4GolemModel in Minecraft 1.21.1",
   "textures": {
     "skin": "thaumicenergistics:model/golembackpack/thaum",
     "signal": "thaumicenergistics:model/golembackpack/antenna",

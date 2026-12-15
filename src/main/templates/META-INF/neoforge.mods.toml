@@ -36,7 +36,7 @@ side="BOTH"
 [[dependencies.thaumicenergistics]]
 modId="thaumcraft"
 type="required"
-versionRange="[0.3.0-port.280,)"
+versionRange="[0.7.0,)"
 ordering="AFTER"
 side="BOTH"
 

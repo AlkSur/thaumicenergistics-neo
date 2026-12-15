@@ -20,6 +20,7 @@ public final class EssentiaTerminalInputHandler {
 
     @SubscribeEvent
     public static void mousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() == 0 && leftClickFillsPhial(event)) return;
         if (event.getButton() != 1 || !(event.getScreen() instanceof AbstractContainerScreen<?> screen)
                 || !(screen.getMenu() instanceof MEStorageMenu menu)) {
             return;
@@ -56,5 +57,23 @@ public final class EssentiaTerminalInputHandler {
             PacketDistributor.sendToServer(EssentiaTerminalFillC2SPacket.create(menu.containerId, key.getId(), source));
         }
         event.setCanceled(true);
+    }
+
+    /**
+     * AE2's left click fills a carried container with one unit, but a phial only takes a whole 8, so a plain left
+     * click on essentia would do nothing. Fill the empty carried phial completely instead, as shift-click does.
+     */
+    private static boolean leftClickFillsPhial(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (AbstractContainerScreen.hasShiftDown() || !(event.getScreen() instanceof AbstractContainerScreen<?> screen)
+                || !(screen.getMenu() instanceof MEStorageMenu menu)
+                || !(screen.getSlotUnderMouse() instanceof RepoSlot repo) || repo.getEntry() == null
+                || !(repo.getEntry().getWhat() instanceof AEssentiaKey)) {
+            return false;
+        }
+        var carried = menu.getCarried();
+        if (!ThEEssentiaContainers.isPhial(carried) || ThEEssentiaContainers.hasEssentia(carried)) return false;
+        menu.handleInteraction(repo.getEntry().getSerial(), InventoryAction.FILL_ENTIRE_ITEM);
+        event.setCanceled(true);
+        return true;
     }
 }

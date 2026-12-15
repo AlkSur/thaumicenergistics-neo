@@ -6,7 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
-import thaumcraft.common.entities.golem.ThaumcraftGolemEntity;
+import thaumcraft.api.golems.IGolem;
 import thaumicenergistics.ThaumicEnergistics;
 import thaumicenergistics.common.entities.BackpackSkins;
 
@@ -60,7 +60,7 @@ public record GolemBackpackSyncPacket(
         // 在主线程上执行
         ctx.enqueueWork(() -> {
             Entity entity = Minecraft.getInstance().level.getEntity(this.entityId);
-            if (entity instanceof ThaumcraftGolemEntity golem) {
+            if (entity instanceof IGolem golem) {
                 GolemBackpackClientData.update(golem, this.connectionStatus, this.skinOrdinal);
             }
         });

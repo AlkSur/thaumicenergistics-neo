@@ -31,6 +31,11 @@ public final class ModBlockEntities {
             REGISTRY.register("infusion_provider",
                     () -> BlockEntityType.Builder.of(TileInfusionProvider::new, ModBlocks.INFUSION_PROVIDER.get()).build(null));
 
+    public static final Supplier<BlockEntityType<thaumicenergistics.common.tiles.TileInfusionDriver>> INFUSION_DRIVER =
+            REGISTRY.register("infusion_driver",
+                    () -> BlockEntityType.Builder.of(thaumicenergistics.common.tiles.TileInfusionDriver::new,
+                            ModBlocks.INFUSION_DRIVER.get()).build(null));
+
     public static final Supplier<BlockEntityType<TileArcaneAssembler>> ARCANE_ASSEMBLER =
             REGISTRY.register("arcane_assembler",
                     () -> BlockEntityType.Builder.of(TileArcaneAssembler::new, ModBlocks.ARCANE_ASSEMBLER.get()).build(null));

@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import thaumcraft.common.blockentities.InfusionMatrixBlockEntity;
+import thaumcraft.api.crafting.IInfusionMatrix;
 import thaumicenergistics.common.monitor.InfusionMonitorDisplay;
 import thaumicenergistics.common.monitor.InfusionMonitorText;
 import thaumicenergistics.init.ModBlockEntities;
@@ -193,7 +193,7 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
         boolean craftingChanged = false;
         // 快速路径：缓存矩阵仍在 → 跳过全量扫描
         if (found != null) {
-            if (level.getBlockEntity(found) instanceof InfusionMatrixBlockEntity matrix) {
+            if (level.getBlockEntity(found) instanceof IInfusionMatrix matrix) {
                 boolean crafting = matrix.crafting();
                 craftingChanged = crafting != cachedCrafting;
                 // 忙碌→空闲跳变 = 注魔结束（成功/失败均触发；TC port.261 无完成事件，
@@ -221,7 +221,7 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
             riskCounter += SCAN_INTERVAL;
             if (riskCounter >= RISK_INTERVAL || !cachedRisk.found() || craftingChanged) {
                 riskCounter = 0;
-                if (level.getBlockEntity(found) instanceof InfusionMatrixBlockEntity matrix) {
+                if (level.getBlockEntity(found) instanceof IInfusionMatrix matrix) {
                     newRisk = InfusionRiskCalculator.computeRisk(level,
                             new InfusionRiskCalculator.InfusionMatrixInfo(found, matrix));
                 } else {

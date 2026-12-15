@@ -12,6 +12,14 @@ public final class ClientInit {
 
     public static void onClientSetup(FMLClientSetupEvent event) {
         NeoForge.EVENT_BUS.register(EssentiaTerminalInputHandler.class);
+        NeoForge.EVENT_BUS.register(TerminalThaumometerScanning.class);
+        if (net.neoforged.fml.ModList.get().isLoaded("polymorph")) {
+            try {
+                thaumicenergistics.client.integration.polymorph.ThEPolymorphClient.register();
+            } catch (LinkageError e) {
+                ThaumicEnergistics.LOG.warn("Polymorph recipe choices unavailable in the arcane terminal", e);
+            }
+        }
         event.enqueueWork(() -> {
             AEKeyRendering.register(
                     AEssentiaKeyType.INSTANCE,

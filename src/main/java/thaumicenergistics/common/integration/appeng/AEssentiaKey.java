@@ -55,8 +55,8 @@ public final class AEssentiaKey extends AEKey {
     protected Component computeDisplayName() {
         // 使用 TC 源质的实际显示名称（如 "Aer" / "风"），而非翻译键
         String tag = id.getPath();
-        if (Aspect.aspects != null) {
-            for (Aspect aspect : Aspect.aspects.values()) {
+        if (Aspect.all() != null) {
+            for (Aspect aspect : Aspect.all().values()) {
                 if (aspect != null && aspect.getTag() != null && aspect.getTag().equalsIgnoreCase(tag)) {
                     return aspect.displayName();
                 }

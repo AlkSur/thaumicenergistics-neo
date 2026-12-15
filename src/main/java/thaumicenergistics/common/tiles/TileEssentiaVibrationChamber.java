@@ -25,14 +25,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.IEssentiaTransport;
-import thaumcraft.common.essentia.EssentiaTransport;
 import thaumicenergistics.api.grid.IEssentiaGrid;
 import thaumicenergistics.common.blocks.EssentiaVibrationChamberBlock;
 import thaumicenergistics.common.integration.tc.TCReflection;
 import thaumicenergistics.init.ModBlockEntities;
 import thaumicenergistics.init.ModItems;
 
-public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorldGridNodeHost, IGridTickable, IEssentiaTransport, EssentiaTransport {
+public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorldGridNodeHost, IGridTickable, IEssentiaTransport {
 
     private static final int MAX_ESSENTIA = 64;
     private static final int IDLE_POWER = 1;

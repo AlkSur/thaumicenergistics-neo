@@ -24,8 +24,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import thaumcraft.api.ThaumcraftApiHelper;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
-import thaumcraft.common.research.TCResearchManager;
-import thaumcraft.common.research.ThaumometerScanManager;
+import thaumcraft.api.research.ResearchApi;
 import thaumicenergistics.common.container.slot.ReadOnlySlot;
 import thaumicenergistics.common.integration.appeng.AEssentiaKey;
 import thaumicenergistics.common.integration.tc.TCReflection;
@@ -182,7 +181,7 @@ public class ContainerDistillationPatternEncoder extends AbstractContainerMenu {
             } else {
                 // 玩家必须已用魔导透镜扫描过"该物品"才显示其要素（等价 1.7.10 ScanManager 物品 hash 检查；
                 // 不能只看 hasDiscoveredAspect——玩家可能已发现全部要素但未扫描此物品）
-                if (!ThaumometerScanManager.hasBeenScanned(playerInv.player, source)) {
+                if (!ResearchApi.hasScanned(playerInv.player, source)) {
                     cachedAspects = new Aspect[0];
                 } else {
                     AspectList aspects = ThaumcraftApiHelper.getObjectAspects(source);
@@ -254,7 +253,7 @@ public class ContainerDistillationPatternEncoder extends AbstractContainerMenu {
         if (encoder == null) return;
 
         // 研究限制：必须解锁"要素蒸馏"才能配置物品→源质蒸馏样板
-        if (!TCResearchManager.has(playerInv.player, RESEARCH_DISTILESSENTIA)) {
+        if (!ResearchApi.isComplete(playerInv.player, RESEARCH_DISTILESSENTIA)) {
             return;
         }
 

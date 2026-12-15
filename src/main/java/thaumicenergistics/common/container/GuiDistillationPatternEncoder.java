@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.client.gui.AspectGuiRenderer;
+import thaumcraft.api.client.ThaumcraftRender;
 import thaumicenergistics.ThaumicEnergistics;
 
 public class GuiDistillationPatternEncoder extends AbstractContainerScreen<ContainerDistillationPatternEncoder> {
@@ -77,7 +77,7 @@ public class GuiDistillationPatternEncoder extends AbstractContainerScreen<Conta
         Aspect[] aspects = menu.getSourceAspects();
         for (int i = 0; i < 6; i++) {
             if (i < aspects.length && aspects[i] != null) {
-                AspectGuiRenderer.draw(g, aspects[i], x + 65, y + 24 + i * 18, 16, 1.0f);
+                ThaumcraftRender.drawAspect(g, aspects[i], x + 65, y + 24 + i * 18, 16, 1.0f);
             }
         }
 
@@ -91,7 +91,7 @@ public class GuiDistillationPatternEncoder extends AbstractContainerScreen<Conta
         // 绘制选中的 aspect 图标（selected 槽 (116,69)）
         Aspect selected = menu.getSelectedAspect();
         if (selected != null) {
-            AspectGuiRenderer.draw(g, selected, x + 116, y + 69, 16, 1.0f);
+            ThaumcraftRender.drawAspect(g, selected, x + 116, y + 69, 16, 1.0f);
         }
     }
 

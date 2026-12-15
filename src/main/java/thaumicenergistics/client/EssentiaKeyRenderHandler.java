@@ -14,19 +14,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import org.joml.Vector3f;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.client.gui.AspectGuiRenderer;
+import thaumcraft.api.client.ThaumcraftRender;
 import thaumicenergistics.common.integration.appeng.AEssentiaKey;
 
 public class EssentiaKeyRenderHandler implements AEKeyRenderHandler<AEssentiaKey> {
 
     @Override
     public void drawInGui(Minecraft minecraft, GuiGraphics guiGraphics, int x, int y, AEssentiaKey stack) {
-        // 复用 TC 的 AspectGuiRenderer（positionTexColor shader + enableBlend）——透明背景正确，
+        // 复用 TC 的 ThaumcraftRender.drawAspect（positionTexColor shader + enableBlend）——透明背景正确，
         // 与蒸馏编码台一致；避免 GuiGraphics.blit 的 blend 状态问题（图标内部镂空被填黑）。
         String tag = stack.getId().getPath();
         Aspect aspect = Aspect.getAspect(tag);
         if (aspect != null) {
-            AspectGuiRenderer.draw(guiGraphics, aspect, x, y, 16, 1.0f);
+            ThaumcraftRender.drawAspect(guiGraphics, aspect, x, y, 16, 1.0f);
         }
     }
 

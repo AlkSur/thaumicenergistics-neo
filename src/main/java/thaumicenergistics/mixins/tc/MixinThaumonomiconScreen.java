@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import thaumcraft.api.research.ResearchApi;
 import thaumcraft.client.gui.ThaumonomiconData;
 import thaumcraft.client.gui.ThaumonomiconScreen;
-import thaumcraft.common.research.TCResearchManager;
 
 /**
  * 研究节点"逐渐显现"（仅神秘能源分类）：只显示"已解锁研究节点的后继"
@@ -35,7 +35,7 @@ public abstract class MixinThaumonomiconScreen {
 
         var player = Minecraft.getInstance().player;
         if (player == null) return;
-        Set<String> completed = new HashSet<>(TCResearchManager.completedKeys(player));
+        Set<String> completed = new HashSet<>(ResearchApi.completedKeys(player));
 
         List<ThaumonomiconData.Entry> filtered = new ArrayList<>(all.size());
         for (ThaumonomiconData.Entry e : all) {

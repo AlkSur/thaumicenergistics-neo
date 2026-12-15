@@ -36,6 +36,26 @@ public class EssentiaGridService implements IEssentiaGrid, IGridServiceProvider 
         this.grid = grid;
     }
 
+    private int feedCountdown;
+
+    /** Once a second, while a crafting job waits for essentia, pull it out of jars behind storage buses. */
+    @Override
+    public void onServerEndTick() {
+        if (--this.feedCountdown > 0) {
+            return;
+        }
+        this.feedCountdown = 20;
+        if (!thaumicenergistics.config.ThEConfig.storageBusFeedsCrafting()) {
+            return;
+        }
+        var crafting = this.grid.getCraftingService();
+        if (!crafting.isRequestingAny()) {
+            return;
+        }
+        thaumicenergistics.common.storage.CraftingEssentiaFeeder.feed(this.grid,
+                key -> crafting.isRequesting(key) ? crafting.getRequestedAmount(key) : 0);
+    }
+
     private long getNativeAmount(ResourceLocation aspectId) {
         var service = grid.getService(IStorageService.class);
         if (service == null) return 0;

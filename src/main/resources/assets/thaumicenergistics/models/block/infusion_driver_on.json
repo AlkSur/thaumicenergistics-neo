@@ -1,0 +1,6 @@
+{
+  "parent": "thaumicenergistics:block/infusion_driver",
+  "textures": {
+    "all": "thaumicenergistics:block/infusion_driver_on"
+  }
+}

@@ -35,6 +35,7 @@ public final class ThEConfig {
     private static final ModConfigSpec.IntValue CHAMBER_PARALLEL_L6;
     private static final ModConfigSpec.IntValue CHAMBER_PARALLEL_L9;
     private static final ModConfigSpec.DoubleValue CELL_CAPACITY_MULTIPLIER;
+    private static final ModConfigSpec.BooleanValue STORAGE_BUS_FEEDS_CRAFTING;
 
     static {
         var b = new ModConfigSpec.Builder();
@@ -75,6 +76,10 @@ public final class ThEConfig {
         CELL_CAPACITY_MULTIPLIER = b.comment("Multiplies every essentia cell's byte capacity. Lowering it leaves fuller cells over capacity: they keep their essentia but take no more")
                 .defineInRange("capacity_multiplier", 1.0, 0.01, 1_000.0);
         b.pop();
+        b.comment("Storage buses with an Essentia Access Card").push("storage_bus");
+        STORAGE_BUS_FEEDS_CRAFTING = b.comment("While a crafting job waits for essentia, pull it into the network from containers behind storage buses")
+                .define("feeds_crafting", true);
+        b.pop();
         SPEC = b.build();
     }
 
@@ -101,4 +106,5 @@ public final class ThEConfig {
         return (tier >= 9 ? CHAMBER_PARALLEL_L9 : tier >= 6 ? CHAMBER_PARALLEL_L6 : CHAMBER_PARALLEL_L4).get();
     }
     public static double cellCapacityMultiplier() { return loaded() ? CELL_CAPACITY_MULTIPLIER.get() : 1.0; }
+    public static boolean storageBusFeedsCrafting() { return !loaded() || STORAGE_BUS_FEEDS_CRAFTING.get(); }
 }

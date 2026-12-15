@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ],
+  "type": "ae2lt:crystal_catalyzer",
+  "catalyst": {
+    "item": "thaumicenergistics:flawless_budding_thaumic_crystal"
+  },
+  "catalystCount": 1,
+  "output": {
+    "id": "thaumicenergistics:mystic_crystal",
+    "count": 16
+  },
+  "energyPerCycle": 100000,
+  "lightningCost": 1,
+  "lightningTier": "high_voltage"
+}

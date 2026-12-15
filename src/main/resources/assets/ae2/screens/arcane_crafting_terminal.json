@@ -81,6 +81,10 @@
       "left": 113,
       "bottom": 160
     },
+    "writeKnowledgeCore": {
+      "left": 123,
+      "bottom": 160
+    },
     "viewCells": {
       "left": 193,
       "top": 0

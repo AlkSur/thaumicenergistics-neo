@@ -1,5 +1,8 @@
 package thaumicenergistics.common.tiles;
 
+import thaumcraft.api.registry.ThaumcraftParticles;
+import thaumicenergistics.ThaumicEnergistics;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -7,7 +10,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.aspects.IAspectSource;
-import thaumcraft.common.registry.TCParticles;
 import thaumicenergistics.init.ModBlockEntities;
 import thaumicenergistics.init.ModItems;
 
@@ -15,6 +17,12 @@ public class TileInfusionProvider extends TileProviderBase implements IAspectSou
 
     public TileInfusionProvider(BlockPos pos, BlockState state) {
         super(ModBlockEntities.INFUSION_PROVIDER.get(), pos, state);
+    }
+
+    /** For blocks that also feed an altar from the network (the infusion driver). */
+    protected TileInfusionProvider(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos,
+            BlockState state) {
+        super(type, pos, state);
     }
 
     @Override
@@ -52,11 +60,20 @@ public class TileInfusionProvider extends TileProviderBase implements IAspectSou
 
     @Override
     public boolean takeFromContainer(Aspect tag, int amount) {
-        if (!mainNode.isActive()) return false;
+        if (!mainNode.isActive() || amount <= 0) return false;
+        // All or nothing: a short network used to keep a partial draw and report failure, voiding it.
+        if (extractEssentiaFromNetwork(tag, amount, true) < amount) return false;
         long extracted = extractEssentiaFromNetwork(tag, amount, false);
         if (extracted >= amount) {
             doParticleFX(tag.getColor());
             return true;
+        }
+        if (extracted > 0) {
+            long rejected = injectEssentiaToNetwork(tag, extracted, false);
+            if (rejected > 0) {
+                ThaumicEnergistics.LOG.warn("Infusion provider at {} could not return {} {} to the network",
+                        worldPosition, rejected, tag.getTag());
+            }
         }
         return false;
     }
@@ -98,7 +115,7 @@ public class TileInfusionProvider extends TileProviderBase implements IAspectSou
 
         for (int i = 0; i < 5; i++) {
             serverLevel.sendParticles(
-                    TCParticles.BLOCK_RUNE.get(),
+                    ThaumcraftParticles.BLOCK_RUNE.get(),
                     x + level.random.nextFloat() * 0.6 - 0.3,
                     y + level.random.nextFloat() * 0.4 - 0.1,
                     z + level.random.nextFloat() * 0.6 - 0.3,

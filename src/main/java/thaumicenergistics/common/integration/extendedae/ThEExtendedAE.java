@@ -49,6 +49,10 @@ public final class ThEExtendedAE {
         registerHost(card, "ex_import_bus_part", null);
         registerHost(card, "precise_export_bus", null);
         registerHost(card, "threshold_export_bus", null);
+        // The special storage buses mount a faced essentia container through MixinSpecialStorageBusEssentia (S3).
+        registerHost(card, "precise_storage_bus", null);
+        registerHost(card, "tag_storage_bus", null);
+        registerHost(card, "mod_storage_bus", null);
         registerHost(card, "ex_interface", "block.extendedae.ex_interface");
         registerHost(card, "ex_interface_part", "block.extendedae.ex_interface");
     }

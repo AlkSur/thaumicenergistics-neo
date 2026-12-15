@@ -32,11 +32,10 @@ import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.crafting.ShapelessArcaneRecipe;
+import thaumcraft.api.registry.ThaumcraftEntityTypes;
+import thaumcraft.api.registry.ThaumcraftItems;
 import thaumcraft.common.blockentities.ArcaneLampFertilityBlockEntity;
 import thaumcraft.common.entities.golem.ThaumcraftGolemEntity;
-import thaumcraft.common.items.TCFunctionalItems;
-import thaumcraft.common.registry.TCEntityTypes;
-import thaumcraft.common.registry.TCItems;
 import thaumicenergistics.api.storage.AspectStack;
 import thaumicenergistics.common.container.ContainerArcaneCraftingTerminal;
 import thaumicenergistics.common.container.slot.ArcaneCraftingResultSlot;
@@ -52,6 +51,7 @@ import thaumicenergistics.common.tiles.TileEssentiaProvider;
 import thaumicenergistics.init.ModBlocks;
 import thaumicenergistics.init.ModComponents;
 import thaumicenergistics.init.ModItems;
+import thaumcraft.common.items.WandCastingItem;
 
 /** Reproductions for the phase-1 F0 batch: each test failed before its fix. */
 @GameTestHolder("thaumicenergistics_tests")
@@ -190,8 +190,8 @@ public final class F0Checks {
     /** TEC-05: a node in a jar is not an essentia jar. */
     @GameTest(template = "empty")
     public static void nodeJarIsNotAnEssentiaJar(GameTestHelper helper) {
-        helper.assertTrue(ThEEssentiaContainers.isJar(new ItemStack(TCItems.JAR_OF_ESSENTIA.get())), "Jar is a jar");
-        helper.assertFalse(ThEEssentiaContainers.isJar(new ItemStack(TCItems.NODE_IN_A_JAR.get())),
+        helper.assertTrue(ThEEssentiaContainers.isJar(new ItemStack(ThaumcraftItems.JAR_OF_ESSENTIA.get())), "Jar is a jar");
+        helper.assertFalse(ThEEssentiaContainers.isJar(new ItemStack(ThaumcraftItems.NODE_IN_A_JAR.get())),
                 "Node jar must not be filled with essentia");
         helper.succeed();
     }
@@ -264,7 +264,7 @@ public final class F0Checks {
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void deadGolemDropsBackpack(GameTestHelper helper) {
         var pos = new BlockPos(1, 2, 1);
-        ThaumcraftGolemEntity golem = helper.spawn(TCEntityTypes.GOLEM.get(), pos);
+        ThaumcraftGolemEntity golem = (ThaumcraftGolemEntity) helper.spawn(ThaumcraftEntityTypes.GOLEM.get(), pos);
         GolemBackpackHandler.setBackpackLink(golem,
                 GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(BlockPos.ZERO)));
         golem.kill();
@@ -279,9 +279,9 @@ public final class F0Checks {
     private static synchronized void registerRecipes() {
         if (recipesRegistered) return;
         recipesRegistered = true;
-        ThaumcraftApi.getCraftingRecipes().add(new ShapelessArcaneRecipe("", new ItemStack(Items.TUBE_CORAL),
+        ThaumcraftApi.addCraftingRecipe(new ShapelessArcaneRecipe("", new ItemStack(Items.TUBE_CORAL),
                 new AspectList().add(Aspect.AIR, 2), Items.DEAD_BUSH, Items.FLINT));
-        ThaumcraftApi.getCraftingRecipes().add(new ShapelessArcaneRecipe("", new ItemStack(Items.SPONGE),
+        ThaumcraftApi.addCraftingRecipe(new ShapelessArcaneRecipe("", new ItemStack(Items.SPONGE),
                 new AspectList().add(Aspect.AIR, 2), Items.WATER_BUCKET, Items.DEAD_BUSH));
     }
 
@@ -309,9 +309,9 @@ public final class F0Checks {
 
     private static ItemStack chargedWand() {
         var item = BuiltInRegistries.ITEM.stream()
-                .filter(i -> i instanceof TCFunctionalItems.WandCastingItem).findFirst().orElseThrow();
+                .filter(i -> i instanceof WandCastingItem).findFirst().orElseThrow();
         var wand = new ItemStack(item);
-        var casting = (TCFunctionalItems.WandCastingItem) item;
+        var casting = (WandCastingItem) item;
         for (var aspect : new Aspect[]{Aspect.AIR, Aspect.WATER, Aspect.FIRE, Aspect.EARTH, Aspect.ORDER, Aspect.ENTROPY}) {
             casting.storeVis(wand, aspect, Integer.MAX_VALUE);
         }
@@ -323,7 +323,7 @@ public final class F0Checks {
     }
 
     private static int vis(ItemStack wand, Aspect aspect) {
-        return ((TCFunctionalItems.WandCastingItem) wand.getItem()).getVis(wand, aspect);
+        return ((WandCastingItem) wand.getItem()).getVis(wand, aspect);
     }
 
     private static AEssentiaKey key(Aspect aspect) {

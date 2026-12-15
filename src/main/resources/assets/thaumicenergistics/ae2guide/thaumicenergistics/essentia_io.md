@@ -19,7 +19,9 @@ item_ids:
 ## Essentia Access Card
 
 <ItemLink id="thaumicenergistics:essentia_upgrade_card" /> goes into an AE2 import bus, export bus or interface
-(and, when ExtendedAE is installed, its extended buses and interfaces). The device then moves essentia between the
+(and, when ExtendedAE is installed, its extended buses and interfaces and its precise, tag and mod storage buses; also AE2 Lightning Tech's overloaded
+interface, AE2 Crystal Science's ender interfaces and meteorite and resonating pattern providers, and Applied
+Create's pattern providers). The device then moves essentia between the
 network and the Thaumcraft block it faces. Modpacks can add hosts with the item tag
 `thaumicenergistics:essentia_card_hosts`.
 

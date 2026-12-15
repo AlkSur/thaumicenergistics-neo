@@ -33,6 +33,11 @@ item_ids:
 <ItemLink id="thaumicenergistics:wireless_arcane_crafting_terminal" /> 在无线范围内的任何地方都能这样用。装上
 <ItemLink id="thaumicenergistics:vis_connector_card" /> 后，随身携带（包括饰品栏）时也会为法杖补充魔力。默认按 **I** 从背包中打开。
 
+装有 Polymorph 时，合成格里的普通配方如果有多个结果，可以在输出槽旁选择用哪一个。
+
+手里（鼠标上）拿着魔导透镜，悬停在任意 ME 终端里的物品上，就能像在背包里一样扫描网络中存放的物品。
+拿着透镜时，还没扫描过的物品右上角会有金色小点。
+
 ## 奥术装配器
 
 <BlockImage id="thaumicenergistics:arcane_assembler" scale="2" />

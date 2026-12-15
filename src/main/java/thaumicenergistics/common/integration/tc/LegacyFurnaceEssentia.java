@@ -29,7 +29,7 @@ final class LegacyFurnaceEssentia {
             return raw instanceof AspectList list ? list : null;
         } catch (ReflectiveOperationException | RuntimeException e) {
             if (WARNED.add(be.getClass())) thaumicenergistics.ThaumicEnergistics.LOG.warn(
-                    "Legacy furnace essentia adapter cannot read {}: {}", be.getClass().getName(), e.toString());
+                    "Old-port furnace essentia adapter cannot read {}: {}", be.getClass().getName(), e.toString());
             return null;
         }
     }

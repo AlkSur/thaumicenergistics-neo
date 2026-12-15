@@ -14,12 +14,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.IEssentiaTransport;
-import thaumcraft.common.essentia.EssentiaTransport;
 import thaumicenergistics.api.storage.IAspectStack;
 import thaumicenergistics.init.ModBlockEntities;
 import thaumicenergistics.init.ModItems;
 
-public class TileEssentiaProvider extends TileProviderBase implements IEssentiaTransport, EssentiaTransport {
+public class TileEssentiaProvider extends TileProviderBase implements IEssentiaTransport {
 
     private static final int TICK_RATE_IDLE = 15;
     private static final int TICK_RATE_URGENT = 5;
@@ -284,7 +283,9 @@ public class TileEssentiaProvider extends TileProviderBase implements IEssentiaT
                 // 实际提取并注入
                 int taken = source.takeEssentia(sourceAspect, 1, sourceSide);
                 if (taken > 0) {
-                    injectEssentiaToNetwork(sourceAspect, taken, false);
+                    long rejected = injectEssentiaToNetwork(sourceAspect, taken, false);
+                    // The simulation can pass and the real insert still fall short: hand the rest back.
+                    if (rejected > 0) source.addEssentia(sourceAspect, (int) rejected, sourceSide);
                     tickRate = TICK_RATE_URGENT;
                 }
             }

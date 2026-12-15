@@ -5,7 +5,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import thaumcraft.api.events.ResearchCompletedEvent;
-import thaumcraft.common.research.TCResearchManager;
+import thaumcraft.api.research.ResearchApi;
 
 /**
  * Thaumic Energistics research. The category and every research entry are datapack files under
@@ -50,8 +50,8 @@ public final class ThEThaumcraft {
                     var player = login.getEntity();
                     REAL_TO_PSEUDO.forEach((realKey, pseudoKey) -> {
                         try {
-                            if (TCResearchManager.has(player, realKey) && !TCResearchManager.has(player, pseudoKey)) {
-                                TCResearchManager.complete(player, pseudoKey, false);
+                            if (ResearchApi.isComplete(player, realKey) && !ResearchApi.isComplete(player, pseudoKey)) {
+                                ResearchApi.complete(player, pseudoKey, false);
                             }
                         } catch (Exception ignored) {
                         }
@@ -63,7 +63,7 @@ public final class ThEThaumcraft {
             String pseudoKey = REAL_TO_PSEUDO.get(completedKey);
             if (pseudoKey == null) return;
             try {
-                TCResearchManager.complete(rc.player(), pseudoKey, false);
+                ResearchApi.complete(rc.player(), pseudoKey, false);
             } catch (Exception ignored) {
             }
         });

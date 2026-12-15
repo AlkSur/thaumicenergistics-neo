@@ -122,6 +122,9 @@ public class TileArcaneAssembler extends ThETileBase
 
     private boolean isCrafting = false;
     private int craftTickCounter = 0;
+    /** The AE2 crafting job the current craft belongs to, to stop when it is canceled; null for other callers. */
+    @org.jetbrains.annotations.Nullable private appeng.api.networking.crafting.ICraftingLink craftLink;
+    @org.jetbrains.annotations.Nullable private java.util.UUID craftJobId;
     private int speedUpgrades = 0;
     private final ArcaneCraftJob job = new ArcaneCraftJob();
     /** 旧存档缺少订单定义时保留忙碌状态，等待核心提供唯一配方。 */
@@ -335,6 +338,10 @@ public class TileArcaneAssembler extends ThETileBase
 
     private TickRateModulation craftingTick(IGrid grid, int ticksSinceLast) {
         if (job.produced()) return flushCraftOutputs(grid);
+        if (craftJobCanceled(grid)) {
+            returnCanceledInputs(grid);
+            return TickRateModulation.URGENT;
+        }
         if (job.result().isEmpty()) {
             if (!legacyCraftBlocked) restoreLegacyCraft();
             if (job.result().isEmpty()) return TickRateModulation.IDLE;
@@ -389,8 +396,48 @@ public class TileArcaneAssembler extends ThETileBase
         return TickRateModulation.URGENT;
     }
 
+    /**
+     * Whether the AE2 job this craft was pushed for has been canceled. Before this check a canceled order kept
+     * crafting (spending vis and power, its output landing in ME as surplus) or, short of vis, held its inputs and
+     * the machine forever. Checked only until the output exists: from then on the output simply goes to ME.
+     */
+    private boolean craftJobCanceled(IGrid grid) {
+        if (craftJobId == null) return false;
+        if (craftLink == null) {
+            // After a reload only the id is left: pick the CPU's link up again once AE2 has loaded the job. A job
+            // that is not there (its CPU in an unloaded chunk, or canceled while this machine was unloaded) is
+            // left alone, as before: refunding then could strand a job that is still running.
+            if (!(grid.getCraftingService() instanceof thaumicenergistics.mixins.ae2.crafting.AccessorCraftingService links)) {
+                return false;
+            }
+            var nexus = links.thaumicenergistics$craftingLinks().get(craftJobId);
+            if (nexus == null) return false;
+            craftLink = ((thaumicenergistics.mixins.ae2.crafting.AccessorCraftingLinkNexus) nexus).thaumicenergistics$cpuLink();
+            if (craftLink == null) return false;
+        }
+        return craftLink.isCanceled();
+    }
+
+    /** Stops a canceled craft: its inputs go back to ME, whatever ME cannot take drops next to the machine. */
+    private void returnCanceledInputs(IGrid grid) {
+        var storage = grid.getStorageService().getInventory();
+        for (var stack : job.refund()) {
+            if (stack.isEmpty()) continue;
+            long accepted = storage.insert(AEItemKey.of(stack), stack.getCount(), Actionable.MODULATE, actionSource);
+            int left = stack.getCount() - (int) Math.min(accepted, stack.getCount());
+            if (left > 0 && level != null) {
+                Containers.dropItemStack(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1,
+                        worldPosition.getZ() + 0.5, stack.copyWithCount(left));
+            }
+        }
+        finishCrafting();
+        setChanged();
+    }
+
     private void finishCrafting() {
         isCrafting = false;
+        craftLink = null;
+        craftJobId = null;
         legacyCraftBlocked = false;
         job.clear();
         internalInventory.setItem(TARGET_SLOT, ItemStack.EMPTY);
@@ -691,6 +738,8 @@ public class TileArcaneAssembler extends ThETileBase
         this.craftTickCounter = 0;
         mainNode.ifPresent((grid, node) -> grid.getTickManager().alertDevice(node));
         job.start(aspects, result, actualGrid, crafts);
+        craftLink = thaumicenergistics.common.crafting.CraftJobContext.current();
+        craftJobId = craftLink == null ? null : craftLink.getCraftingID();
         for (var holder : owned) holder.reset();
         this.internalInventory.setItem(TARGET_SLOT, result.copy());
         setChanged();
@@ -915,6 +964,8 @@ public class TileArcaneAssembler extends ThETileBase
         if (tag.contains("AttachSide")) attachmentSide = Direction.from3DDataValue(tag.getInt("AttachSide"));
         isCrafting = tag.getBoolean("IsCrafting");
         craftTickCounter = tag.getInt("CraftTick");
+        craftLink = null;
+        craftJobId = tag.hasUUID("CraftJob") ? tag.getUUID("CraftJob") : null;
         speedUpgrades = tag.getInt("SpeedUpgrades");
         visSourceFreq = tag.contains("VisSourceFreq") ? tag.getShort("VisSourceFreq") : 0;
 
@@ -968,7 +1019,7 @@ public class TileArcaneAssembler extends ThETileBase
                 return;
             }
         }
-        ThaumicEnergistics.LOG.warn("Pausing legacy arcane craft at {}: missing or ambiguous pattern; restore a unique knowledge-core recipe to resume", worldPosition);
+        ThaumicEnergistics.LOG.warn("Pausing an arcane craft from an old save at {}: missing or ambiguous pattern; restore a unique knowledge-core recipe to resume", worldPosition);
         legacyCraftBlocked = true;
     }
 
@@ -979,6 +1030,7 @@ public class TileArcaneAssembler extends ThETileBase
         mainNode.saveToNBT(tag);
         tag.putBoolean("IsCrafting", isCrafting);
         tag.putInt("CraftTick", craftTickCounter);
+        if (craftJobId != null) tag.putUUID("CraftJob", craftJobId);
         tag.putInt("SpeedUpgrades", speedUpgrades);
         job.save(tag, reg);
         if (visSourceFreq != 0) tag.putShort("VisSourceFreq", visSourceFreq);

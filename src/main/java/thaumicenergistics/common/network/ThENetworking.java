@@ -19,6 +19,13 @@ public final class ThENetworking {
                 OpenWirelessArcaneTerminalC2SPacket.STREAM_CODEC,
                 (packet, context) -> packet.handleOnServer(context));
 
+        // TerminalThaumometerScanC2SPacket — C2S（ME 终端里用魔导透镜悬停扫描物品）
+        registrar.playToServer(
+                TerminalThaumometerScanC2SPacket.TYPE,
+                TerminalThaumometerScanC2SPacket.STREAM_CODEC,
+                (pkt, ctx) -> pkt.handleOnServer(ctx)
+        );
+
         // GolemBackpackSyncPacket — S2C（服务端→客户端，同步背包连接状态和皮肤）
         registrar.playToClient(
                 GolemBackpackSyncPacket.TYPE,

@@ -146,6 +146,8 @@ public final class ThaumicEnergistics {
                 ModBlockEntities.ESSENTIA_PROVIDER.get(), ModItems.ESSENTIA_PROVIDER_ITEM.get());
         AEBaseBlockEntity.registerBlockEntityItem(
                 ModBlockEntities.INFUSION_PROVIDER.get(), ModItems.INFUSION_PROVIDER_ITEM.get());
+        AEBaseBlockEntity.registerBlockEntityItem(
+                ModBlockEntities.INFUSION_DRIVER.get(), ModItems.INFUSION_DRIVER_ITEM.get());
 
         event.enqueueWork(() -> {
             thaumicenergistics.common.integration.appeng.ThEPartTooltips.register();
@@ -169,6 +171,8 @@ public final class ThaumicEnergistics {
         event.enqueueWork(() -> {
             // 装配器最多安装四张加速卡。
             Upgrades.add(AEItems.SPEED_CARD, ModItems.ARCANE_ASSEMBLER_ITEM.get(), 4);
+            // The essentia level emitter takes a crafting card, as AE2's storage level emitter.
+            Upgrades.add(AEItems.CRAFTING_CARD, ModItems.ESSENTIA_LEVEL_EMITTER.get(), 1);
 
             // 注册源质卡宿主；方块与部件分别登记。
             var essentiaCard = ModItems.ESSENTIA_UPGRADE_CARD.get();
@@ -306,6 +310,15 @@ public final class ThaumicEnergistics {
                 AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 ModBlockEntities.INFUSION_PROVIDER.get(),
                 (be, context) -> (IInWorldGridNodeHost) be);
+        event.registerBlockEntity(
+                AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                ModBlockEntities.INFUSION_DRIVER.get(),
+                (be, context) -> (IInWorldGridNodeHost) be);
+        // A pattern provider pushes into the driver through AE2's ME storage capability.
+        event.registerBlockEntity(
+                AECapabilities.ME_STORAGE,
+                ModBlockEntities.INFUSION_DRIVER.get(),
+                (be, context) -> be.intake());
         event.registerBlockEntity(
                 AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 ModBlockEntities.ESSENTIA_VIBRATION_CHAMBER.get(),

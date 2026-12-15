@@ -29,7 +29,7 @@ import thaumicenergistics.init.ModItems;
  * 对已经提供 ME_STORAGE 的目标不重复挂载；卡片变化后请求重新挂载。
  */
 @Mixin(StorageBusPart.class)
-public abstract class MixinStorageBusPart {
+public abstract class MixinStorageBusPart implements thaumicenergistics.common.storage.EssentiaBusView {
 
     @Unique
     private MEStorage thE$containerStorage;
@@ -61,6 +61,12 @@ public abstract class MixinStorageBusPart {
         }
 
         mounts.mount(thE$getContainerStorage(), ((IPriorityHost) (Object) this).getPriority());
+    }
+
+    @Override
+    @Nullable
+    public MEStorage thaumicenergistics$essentiaView() {
+        return thE$hasEssentiaCard() ? thE$getContainerStorage() : null;
     }
 
     /** 卡插拔后重新挂载，使源质存储的增删即时生效（对齐 AE2 自身的 remountStorage 机制）。 */

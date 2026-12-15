@@ -1,7 +1,7 @@
 package thaumicenergistics.common.integration.appeng;
 
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.common.essentia.EssentiaTransport;
+import thaumcraft.api.aspects.IEssentiaTransport;
 
 /**
  * ME 接口「源质对接逻辑」（{@code InterfaceLogic}）对外的桥接面。

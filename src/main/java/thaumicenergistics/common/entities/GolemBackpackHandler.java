@@ -19,7 +19,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import thaumcraft.common.entities.golem.ThaumcraftGolemEntity;
+import thaumcraft.api.golems.IGolem;
 import thaumcraft.common.items.GolemBellItem;
 import thaumicenergistics.ThaumicEnergistics;
 import thaumicenergistics.common.items.ItemGolemWirelessBackpack;
@@ -61,7 +61,7 @@ public final class GolemBackpackHandler {
 
     @SubscribeEvent
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getTarget() instanceof ThaumcraftGolemEntity golem)) {
+        if (!(event.getTarget() instanceof IGolem golem)) {
             return;
         }
 
@@ -106,7 +106,7 @@ public final class GolemBackpackHandler {
         }
     }
 
-    private static void handleEquipBackpack(ThaumcraftGolemEntity golem, Player player, ItemStack held,
+    private static void handleEquipBackpack(IGolem golem, Player player, ItemStack held,
                                             PlayerInteractEvent.EntityInteract event) {
         // Every refusal says why on the action bar; it used to do nothing at all (TEU-20/TEG-10).
         if (!golem.isOwnedBy(player)) {
@@ -132,7 +132,7 @@ public final class GolemBackpackHandler {
         setBackpackLink(golem, linkedPos);
         // 默认皮肤为 Thaumium
         setBackpackSkin(golem, BackpackSkins.Thaumium);
-        golem.level().playSound(null, golem.getX(), golem.getY(), golem.getZ(),
+        golem.asMob().level().playSound(null, golem.asMob().getX(), golem.asMob().getY(), golem.asMob().getZ(),
                 SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.NEUTRAL, 0.5F, 1.0F);
 
         if (!player.isCreative()) {
@@ -143,7 +143,7 @@ public final class GolemBackpackHandler {
         event.setCanceled(true);
     }
 
-    private static void handleDismantleBackpack(ThaumcraftGolemEntity golem, Player player,
+    private static void handleDismantleBackpack(IGolem golem, Player player,
                                                 PlayerInteractEvent.EntityInteract event) {
         if (!player.isShiftKeyDown()) {
             return;
@@ -168,29 +168,29 @@ public final class GolemBackpackHandler {
      * 供铃铛拆卸事件与 Mixin packWithBell dismantle 分支共用；同步 STATUS_NO_BACKPACK
      * 使所有追踪玩家立即停止渲染背包。
      */
-    public static void dropAndClearBackpack(ThaumcraftGolemEntity golem, Player player) {
+    public static void dropAndClearBackpack(IGolem golem, Player player) {
         GlobalPos linkedPos = getBackpackLink(golem);
         if (linkedPos != null) {
             ItemStack backpackStack = new ItemStack(ModItems.GOLEM_WIFI_BACKPACK.get());
             backpackStack.set(AEComponents.WIRELESS_LINK_TARGET, linkedPos);
-            golem.spawnAtLocation(backpackStack);
+            golem.asMob().spawnAtLocation(backpackStack);
         }
 
         ItemStack oldFacade = getFacadeItem(golem);
         if (!oldFacade.isEmpty() && !player.isCreative()) {
-            golem.spawnAtLocation(oldFacade);
+            golem.asMob().spawnAtLocation(oldFacade);
         }
 
         clearBackpackLink(golem);
         clearBackpackSkin(golem);
         clearFacadeItem(golem);
-        golem.getPersistentData().putBoolean(NBT_KEY_NO_BACKPACK_SYNCED, true);
-        golem.level().playSound(null, golem.getX(), golem.getY(), golem.getZ(),
+        golem.asMob().getPersistentData().putBoolean(NBT_KEY_NO_BACKPACK_SYNCED, true);
+        golem.asMob().level().playSound(null, golem.asMob().getX(), golem.asMob().getY(), golem.asMob().getZ(),
                 SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.NEUTRAL, 0.5F, 1.0F);
 
         GolemBackpackSyncPacket packet = new GolemBackpackSyncPacket(
-                golem.getId(), GolemBackpackSyncPacket.STATUS_NO_BACKPACK, 0);
-        PacketDistributor.sendToPlayersTrackingEntity(golem, packet);
+                golem.asMob().getId(), GolemBackpackSyncPacket.STATUS_NO_BACKPACK, 0);
+        PacketDistributor.sendToPlayersTrackingEntity(golem.asMob(), packet);
     }
 
     /**
@@ -199,7 +199,7 @@ public final class GolemBackpackHandler {
      */
     @SubscribeEvent
     public static void onGolemDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
-        if (!(event.getEntity() instanceof ThaumcraftGolemEntity golem) || golem.level().isClientSide()) {
+        if (!(event.getEntity() instanceof IGolem golem) || golem.asMob().level().isClientSide()) {
             return;
         }
         GlobalPos linkedPos = getBackpackLink(golem);
@@ -217,9 +217,9 @@ public final class GolemBackpackHandler {
         clearFacadeItem(golem);
     }
 
-    private static net.minecraft.world.entity.item.ItemEntity dropAt(ThaumcraftGolemEntity golem, ItemStack stack) {
+    private static net.minecraft.world.entity.item.ItemEntity dropAt(IGolem golem, ItemStack stack) {
         var item = new net.minecraft.world.entity.item.ItemEntity(
-                golem.level(), golem.getX(), golem.getY() + 0.5, golem.getZ(), stack);
+                golem.asMob().level(), golem.asMob().getX(), golem.asMob().getY() + 0.5, golem.asMob().getZ(), stack);
         item.setDefaultPickUpDelay();
         return item;
     }
@@ -229,8 +229,8 @@ public final class GolemBackpackHandler {
      * 由 MixinGolemItems 在 saveGolem TAIL 调用；TC 白名单不覆盖 TE 字段，
      * 故在 TC 写完 ThaumcraftGolem 后补写本模组数据。
      */
-    public static void saveBackpackToStack(ItemStack stack, ThaumcraftGolemEntity golem) {
-        var entityData = golem.getPersistentData();
+    public static void saveBackpackToStack(ItemStack stack, IGolem golem) {
+        var entityData = golem.asMob().getPersistentData();
         if (!entityData.contains(NBT_KEY_LINK) && !entityData.contains(NBT_KEY_SKIN)
                 && !entityData.contains(NBT_KEY_FACADE)) {
             return;
@@ -253,13 +253,13 @@ public final class GolemBackpackHandler {
      * 放置恢复：从傀儡物品 ThEGolemBackpack 子树还原三键并失效解码缓存。
      * 由 MixinGolemItems 在 loadGolem TAIL 调用（PlacerItem 放置链）。
      */
-    public static void restoreBackpackFromStack(ItemStack stack, ThaumcraftGolemEntity golem) {
+    public static void restoreBackpackFromStack(ItemStack stack, IGolem golem) {
         CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         if (!root.contains(STACK_DATA_KEY, CompoundTag.TAG_COMPOUND)) {
             return;
         }
         CompoundTag payload = root.getCompound(STACK_DATA_KEY);
-        var entityData = golem.getPersistentData();
+        var entityData = golem.asMob().getPersistentData();
         if (payload.contains(STACK_KEY_LINK)) {
             entityData.put(NBT_KEY_LINK, payload.getCompound(STACK_KEY_LINK).copy());
         }
@@ -269,14 +269,14 @@ public final class GolemBackpackHandler {
         if (payload.contains(STACK_KEY_FACADE)) {
             entityData.put(NBT_KEY_FACADE, payload.getCompound(STACK_KEY_FACADE).copy());
         }
-        LINK_CACHE.remove(golem.getUUID());
+        LINK_CACHE.remove(golem.asMob().getUUID());
     }
 
     /**
      * 处理 Facade 皮肤更换。
      * 对应 1.7.10 的 {@code WirelessGolemHandler.customInteraction} 中的 Facade 分支。
      */
-    private static void handleApplyFacade(ThaumcraftGolemEntity golem, Player player, ItemStack held,
+    private static void handleApplyFacade(IGolem golem, Player player, ItemStack held,
                                           BackpackSkins skin, PlayerInteractEvent.EntityInteract event) {
         if (!golem.isOwnedBy(player)) {
             return;
@@ -284,7 +284,7 @@ public final class GolemBackpackHandler {
 
         ItemStack oldFacade = getFacadeItem(golem);
         if (!oldFacade.isEmpty() && !player.isCreative()) {
-            golem.spawnAtLocation(oldFacade);
+            golem.asMob().spawnAtLocation(oldFacade);
         }
 
         ItemStack facadeCopy = held.copy();
@@ -298,87 +298,87 @@ public final class GolemBackpackHandler {
         }
 
         // 播放音效（对应 1.7.10 的 thaumcraft:cameraticks）
-        golem.level().playSound(null, golem.getX(), golem.getY(), golem.getZ(),
+        golem.asMob().level().playSound(null, golem.asMob().getX(), golem.asMob().getY(), golem.asMob().getZ(),
                 SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.NEUTRAL, 0.5F, 1.0F);
 
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
     }
 
-    public static boolean hasBackpack(ThaumcraftGolemEntity golem) {
-        return golem.getPersistentData().contains(NBT_KEY_LINK);
+    public static boolean hasBackpack(IGolem golem) {
+        return golem.asMob().getPersistentData().contains(NBT_KEY_LINK);
     }
 
-    public static GlobalPos getBackpackLink(ThaumcraftGolemEntity golem) {
-        var tag = golem.getPersistentData();
+    public static GlobalPos getBackpackLink(IGolem golem) {
+        var tag = golem.asMob().getPersistentData();
         if (!tag.contains(NBT_KEY_LINK)) {
-            LINK_CACHE.remove(golem.getUUID());
+            LINK_CACHE.remove(golem.asMob().getUUID());
             return null;
         }
-        GlobalPos cached = LINK_CACHE.get(golem.getUUID());
+        GlobalPos cached = LINK_CACHE.get(golem.asMob().getUUID());
         if (cached != null) {
             return cached;
         }
         var linkTag = tag.getCompound(NBT_KEY_LINK);
         GlobalPos decoded = GlobalPos.CODEC.parse(NbtOps.INSTANCE, linkTag).result().orElse(null);
         if (decoded != null) {
-            LINK_CACHE.put(golem.getUUID(), decoded);
+            LINK_CACHE.put(golem.asMob().getUUID(), decoded);
         }
         return decoded;
     }
 
-    public static void setBackpackLink(ThaumcraftGolemEntity golem, GlobalPos pos) {
-        var tag = golem.getPersistentData();
+    public static void setBackpackLink(IGolem golem, GlobalPos pos) {
+        var tag = golem.asMob().getPersistentData();
         GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, pos)
                 .result().ifPresent(encoded -> tag.put(NBT_KEY_LINK, encoded));
-        LINK_CACHE.put(golem.getUUID(), pos);
+        LINK_CACHE.put(golem.asMob().getUUID(), pos);
     }
 
-    public static void clearBackpackLink(ThaumcraftGolemEntity golem) {
-        golem.getPersistentData().remove(NBT_KEY_LINK);
-        LINK_CACHE.remove(golem.getUUID());
+    public static void clearBackpackLink(IGolem golem) {
+        golem.asMob().getPersistentData().remove(NBT_KEY_LINK);
+        LINK_CACHE.remove(golem.asMob().getUUID());
     }
 
-    public static BackpackSkins getBackpackSkin(ThaumcraftGolemEntity golem) {
-        int ordinal = golem.getPersistentData().getInt(NBT_KEY_SKIN);
+    public static BackpackSkins getBackpackSkin(IGolem golem) {
+        int ordinal = golem.asMob().getPersistentData().getInt(NBT_KEY_SKIN);
         return BackpackSkins.fromOrdinal(ordinal);
     }
 
-    public static void setBackpackSkin(ThaumcraftGolemEntity golem, BackpackSkins skin) {
-        golem.getPersistentData().putInt(NBT_KEY_SKIN, skin.ordinal());
+    public static void setBackpackSkin(IGolem golem, BackpackSkins skin) {
+        golem.asMob().getPersistentData().putInt(NBT_KEY_SKIN, skin.ordinal());
     }
 
     /**
      * 清除背包皮肤 NBT。
      */
-    public static void clearBackpackSkin(ThaumcraftGolemEntity golem) {
-        golem.getPersistentData().remove(NBT_KEY_SKIN);
+    public static void clearBackpackSkin(IGolem golem) {
+        golem.asMob().getPersistentData().remove(NBT_KEY_SKIN);
     }
 
     /**
      * 获取保存的 Facade 物品。
      */
-    public static ItemStack getFacadeItem(ThaumcraftGolemEntity golem) {
-        var tag = golem.getPersistentData();
+    public static ItemStack getFacadeItem(IGolem golem) {
+        var tag = golem.asMob().getPersistentData();
         if (!tag.contains(NBT_KEY_FACADE)) {
             return ItemStack.EMPTY;
         }
-        return ItemStack.parse(golem.level().registryAccess(), tag.getCompound(NBT_KEY_FACADE))
+        return ItemStack.parse(golem.asMob().level().registryAccess(), tag.getCompound(NBT_KEY_FACADE))
                 .orElse(ItemStack.EMPTY);
     }
 
     /**
      * 保存 Facade 物品到 NBT。
      */
-    public static void setFacadeItem(ThaumcraftGolemEntity golem, ItemStack facade) {
-        var encoded = (CompoundTag) facade.save(golem.level().registryAccess());
-        golem.getPersistentData().put(NBT_KEY_FACADE, encoded);
+    public static void setFacadeItem(IGolem golem, ItemStack facade) {
+        var encoded = (CompoundTag) facade.save(golem.asMob().level().registryAccess());
+        golem.asMob().getPersistentData().put(NBT_KEY_FACADE, encoded);
     }
 
     /**
      * 清除 Facade NBT。
      */
-    public static void clearFacadeItem(ThaumcraftGolemEntity golem) {
-        golem.getPersistentData().remove(NBT_KEY_FACADE);
+    public static void clearFacadeItem(IGolem golem) {
+        golem.asMob().getPersistentData().remove(NBT_KEY_FACADE);
     }
 }

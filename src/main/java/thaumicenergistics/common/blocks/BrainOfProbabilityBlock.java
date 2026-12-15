@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import thaumcraft.common.registry.TCItems;
+import thaumcraft.api.registry.ThaumcraftItems;
 import thaumicenergistics.common.blocks.ThEBaseEntityBlock;
 import thaumicenergistics.common.tiles.BrainOfProbabilityBlockEntity;
 import thaumicenergistics.init.ModBlocks;
@@ -178,7 +178,7 @@ public class BrainOfProbabilityBlock extends ThEBaseEntityBlock {
             return ItemInteractionResult.SUCCESS;
         }
         // 装脑：已装则拒收；空手跳过（投入物改 thaumcraft 罐装脑）
-        if (!stack.isEmpty() && !state.getValue(JAR) && stack.is(TCItems.BRAIN_JAR.get())) {
+        if (!stack.isEmpty() && !state.getValue(JAR) && stack.is(ThaumcraftItems.BRAIN_JAR.get())) {
             if (level.isClientSide) {
                 return ItemInteractionResult.sidedSuccess(true);
             }
