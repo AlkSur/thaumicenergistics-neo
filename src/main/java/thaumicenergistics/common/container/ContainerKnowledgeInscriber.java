@@ -25,7 +25,7 @@ import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.crafting.IArcaneRecipe;
 import thaumcraft.api.crafting.ShapedArcaneRecipe;
 import thaumcraft.api.crafting.ShapelessArcaneRecipe;
-import thaumcraft.common.research.TCResearchManager;
+import thaumcraft.api.research.ResearchApi;
 import thaumicenergistics.common.container.slot.GhostSlot;
 import thaumicenergistics.common.container.slot.ReadOnlySlot;
 import thaumicenergistics.common.integration.tc.ArcaneCraftingPattern;
@@ -227,7 +227,7 @@ public class ContainerKnowledgeInscriber extends AbstractContainerMenu {
         // 研究限制：配方有研究要求且玩家未解锁 → 禁止保存
         String research = activeRecipe.getResearch();
         if (research != null && !research.isEmpty()
-                && !TCResearchManager.has(playerInv.player, research)) {
+                && !ResearchApi.isComplete(playerInv.player, research)) {
             return CoreSaveState.Disabled_InvalidRecipe;
         }
 
@@ -378,7 +378,7 @@ public class ContainerKnowledgeInscriber extends AbstractContainerMenu {
         // 研究限制：配方有研究要求时，操作者必须已解锁对应研究才能编码
         String research = activeRecipe.getResearch();
         if (research != null && !research.isEmpty()
-                && !TCResearchManager.has(playerInv.player, research)) {
+                && !ResearchApi.isComplete(playerInv.player, research)) {
             return;
         }
 

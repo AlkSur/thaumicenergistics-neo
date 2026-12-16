@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "thaumcraft:wand_recharge_pedestal",
+    "thaumcraft:node_in_a_jar",
+    "thaumcraft:mana_pod",
     { "id": "thaumichorizons:tilevat", "required": false },
     { "id": "thaumichorizons:tilevatslave", "required": false },
     { "id": "thaumicconcilium:quicksilver_crucible", "required": false },

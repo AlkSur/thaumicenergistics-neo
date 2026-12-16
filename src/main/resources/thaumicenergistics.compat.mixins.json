@@ -7,7 +7,8 @@
     "aae.MixinAdvProviderUpgrades",
     "aae.MixinAdvProviderHost",
     "aae.MixinAdvProviderMenu",
-    "aae.MixinAdvProviderEssentia"
+    "aae.MixinAdvProviderEssentia",
+    "eae.MixinSpecialStorageBusEssentia"
   ],
   "client": [
     "aae.MixinAdvProviderScreen",

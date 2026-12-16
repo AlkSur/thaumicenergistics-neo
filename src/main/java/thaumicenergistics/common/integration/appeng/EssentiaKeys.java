@@ -17,7 +17,7 @@ public final class EssentiaKeys {
     }
 
     public static List<AEssentiaKey> registered() {
-        var aspects = Aspect.aspects;
+        var aspects = Aspect.all();
         if (aspects == null) return List.of();
         int size = aspects.size();
         if (size != builtFrom) {

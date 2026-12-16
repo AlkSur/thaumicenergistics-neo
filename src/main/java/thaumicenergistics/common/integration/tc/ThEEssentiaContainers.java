@@ -1,10 +1,10 @@
 package thaumicenergistics.common.integration.tc;
 
+import thaumcraft.api.aspects.EssenceItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import thaumcraft.api.aspects.IEssentiaContainerItem;
-import thaumcraft.common.items.AspectEssenceItem;
 import thaumcraft.common.items.JarBlockItem;
 
 /**
@@ -12,10 +12,9 @@ import thaumcraft.common.items.JarBlockItem;
  * <p>
  * 不能只判 {@code IEssentiaContainerItem}：TC 里天域之华（wisp_essence）、源质水晶（CRYSTAL）
  * 等物品也实现了该接口，但它们不是容器——若不排除，右键会被当源质抽走（例如天域之华
- * 会被整个抽干变成空玻璃安瓿）。同一实现类 {@link AspectEssenceItem} 用
- * {@link AspectEssenceItem#kind} 区分形态：
+ * 会被整个抽干变成空玻璃安瓿）。本体用 {@link EssenceItems#form} 区分形态：
  * <ul>
- *   <li>要素安瓿（变体/自定义要素）：{@code AspectEssenceItem$Kind.PHIAL}（固定 8 源质）</li>
+ *   <li>要素安瓿（变体/自定义要素）：{@code EssenceItems.Form.PHIAL}（固定 8 源质）</li>
  *   <li>空玻璃安瓿：{@code thaumcraft:glass_phial}（普通 Item，无 Kind）</li>
  *   <li>要素罐子：{@link JarBlockItem}（TC 罐子统一类型，容量 64）</li>
  *   <li>天域之华 / 水晶：{@code Kind.WISP / Kind.CRYSTAL} —— 一律排除</li>
@@ -28,13 +27,14 @@ public final class ThEEssentiaContainers {
 
     private ThEEssentiaContainers() {}
 
-    /** 要素安瓿：AspectEssenceItem(Kind.PHIAL)，或空玻璃安瓿（glass_phial 无 Kind）。 */
+    /** 要素安瓿：EssenceItems.Form.PHIAL，或空玻璃安瓿（glass_phial 不是要素物品）。 */
     public static boolean isPhial(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
         }
-        if (stack.getItem() instanceof AspectEssenceItem essence) {
-            return essence.kind() == AspectEssenceItem.Kind.PHIAL;
+        EssenceItems.Form form = EssenceItems.form(stack);
+        if (form != null) {
+            return form == EssenceItems.Form.PHIAL;
         }
         return stack.getItem() == BuiltInRegistries.ITEM.get(GLASS_PHIAL_ID);
     }
@@ -44,7 +44,7 @@ public final class ThEEssentiaContainers {
         // The node-in-a-jar shares JarBlockItem but its block entity never reads Aspect/Amount:
         // essentia written into it would vanish on placement (TEC-05).
         return !stack.isEmpty() && stack.getItem() instanceof JarBlockItem
-                && stack.getItem() != thaumcraft.common.registry.TCItems.NODE_IN_A_JAR.get();
+                && stack.getItem() != thaumcraft.api.registry.ThaumcraftItems.NODE_IN_A_JAR.get();
     }
 
     /** The aspect a labelled jar is restricted to, or null when the stack is not a labelled jar. */

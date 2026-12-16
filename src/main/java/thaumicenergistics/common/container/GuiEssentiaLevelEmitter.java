@@ -2,6 +2,8 @@ package thaumicenergistics.common.container;
 
 import appeng.api.config.RedstoneMode;
 import appeng.api.config.Settings;
+import appeng.api.config.YesNo;
+import appeng.core.definitions.AEItems;
 import appeng.client.gui.NumberEntryType;
 import appeng.client.gui.implementations.UpgradeableScreen;
 import appeng.client.gui.style.ScreenStyle;
@@ -24,6 +26,7 @@ public class GuiEssentiaLevelEmitter extends UpgradeableScreen<ContainerEssentia
             ThaumicEnergistics.id("textures/gui/essentia_terminal.png");
 
     private final SettingToggleButton<RedstoneMode> redstoneMode;
+    private final SettingToggleButton<YesNo> craftingMode;
     private final NumberEntryWidget level;
     private long lastReportingValue;
 
@@ -37,6 +40,8 @@ public class GuiEssentiaLevelEmitter extends UpgradeableScreen<ContainerEssentia
         this.redstoneMode = new ServerSettingToggleButton<>(
                 Settings.REDSTONE_EMITTER, RedstoneMode.HIGH_SIGNAL);
         this.addToLeftToolbar(this.redstoneMode);
+        this.craftingMode = new ServerSettingToggleButton<>(Settings.CRAFT_VIA_REDSTONE, YesNo.NO);
+        this.addToLeftToolbar(this.craftingMode);
 
         this.level = widgets.addNumberEntryWidget("level", NumberEntryType.of(menu.getConfiguredKey()));
         this.level.setTextFieldStyle(style.getWidget("levelInput"));
@@ -52,7 +57,9 @@ public class GuiEssentiaLevelEmitter extends UpgradeableScreen<ContainerEssentia
 
         // 更新数字输入类型（筛选可能已改变）
         this.level.setType(NumberEntryType.of(menu.getConfiguredKey()));
-        this.level.setActive(true);
+        // A crafting card makes the emitter follow crafting jobs: the level and redstone mode no longer apply.
+        boolean crafting = this.menu.hasUpgrade(AEItems.CRAFTING_CARD);
+        this.level.setActive(!crafting);
 
         if (this.lastReportingValue != this.menu.reportingValue) {
             this.lastReportingValue = this.menu.reportingValue;
@@ -60,7 +67,9 @@ public class GuiEssentiaLevelEmitter extends UpgradeableScreen<ContainerEssentia
         }
 
         this.redstoneMode.set(this.menu.getRedStoneMode());
-        this.redstoneMode.setVisibility(true);
+        this.redstoneMode.setVisibility(!crafting);
+        this.craftingMode.set(this.menu.getCraftingMode());
+        this.craftingMode.setVisibility(crafting);
     }
 
     @Override

@@ -41,7 +41,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.common.research.TCResearchManager;
+import thaumcraft.api.research.ResearchApi;
 import thaumicenergistics.common.blocks.BrainOfProbabilityBlock;
 import thaumicenergistics.common.blocks.BrainOfProbabilityTopBlock;
 import thaumicenergistics.common.crafting.ProbabilityBrainRules;
@@ -54,7 +54,7 @@ import thaumicenergistics.init.ModItems;
  * 概率之脑 BE（M6）：网格节点 + 每秒一次的周期 tick。
  * 脑槽、4 张加速卡、绑定宿主、进行中的转动与屏幕闪烁都在此记账；
  * 概率规则参考 CE（GachaOdds/GachaTurn），网络持续耗能 50 AE/t，
- * 燃料 cognitio 从 ME 源质存储扣取（2/周期），产出经 TCResearchManager.addAspectPool 落入宿主认知要素池。
+ * 燃料 cognitio 从 ME 源质存储扣取（2/周期），产出经 ResearchApi.addToAspectPool 落入宿主认知要素池。
  */
 public class BrainOfProbabilityBlockEntity extends ThETileBase
         implements IInWorldGridNodeHost, IActionHost, IGridTickable {
@@ -333,7 +333,7 @@ public class BrainOfProbabilityBlockEntity extends ThETileBase
         for (int i = 0; i < kinds; i++) {
             Aspect aspect = pool.get(i);
             int points = 1 + random.nextInt(MAX_POINTS_PER_DRAW);
-            TCResearchManager.addAspectPool(bound, aspect, points);
+            ResearchApi.addToAspectPool(bound, aspect, points);
             detail.put(aspect.getTag(), points);
             totalPoints += points;
         }
@@ -346,7 +346,7 @@ public class BrainOfProbabilityBlockEntity extends ThETileBase
     /** 出货候选池：全部元始要素 + 投放者已发现的复合要素（防剧透）。 */
     private static List<Aspect> candidatePool(ServerPlayer bound) {
         List<Aspect> pool = new ArrayList<>(Aspect.getPrimalAspects());
-        for (Aspect aspect : TCResearchManager.discoveredAspects(bound)) {
+        for (Aspect aspect : ResearchApi.discoveredAspects(bound)) {
             if (!aspect.isPrimal() && !pool.contains(aspect)) {
                 pool.add(aspect);
             }

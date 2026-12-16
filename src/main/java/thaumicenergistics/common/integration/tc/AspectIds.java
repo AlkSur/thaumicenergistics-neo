@@ -15,13 +15,13 @@ public final class AspectIds {
     @Nullable
     public static Aspect findAspectById(ResourceLocation id) {
         if (id == null) return null;
-        if (Aspect.aspects == null) return null;
+        if (Aspect.all() == null) return null;
         ensureAspectCache();
         String lowerTag = id.getPath().toLowerCase(Locale.ROOT);
         Aspect cached = ASPECT_BY_TAG.get(lowerTag);
         if (cached != null) return cached;
         // 缓存 miss：运行期（post-init）可能注册了新 aspect，回退一次实时遍历并补入缓存
-        for (Aspect aspect : Aspect.aspects.values()) {
+        for (Aspect aspect : Aspect.all().values()) {
             if (aspect != null && aspect.getTag() != null && aspect.getTag().equalsIgnoreCase(id.getPath())) {
                 ASPECT_BY_TAG.putIfAbsent(lowerTag, aspect);
                 return aspect;
@@ -42,7 +42,7 @@ public final class AspectIds {
         return canonical != null && canonical.equals(id) ? canonical : null;
     }
 
-    /** tag(小写) → Aspect 反向缓存，避免每次调用 O(n) 遍历 Aspect.aspects。 */
+    /** tag(小写) → Aspect 反向缓存，避免每次调用 O(n) 遍历 Aspect.all()。 */
     private static final Map<String, Aspect> ASPECT_BY_TAG = new ConcurrentHashMap<>();
     private static volatile boolean aspectCacheBuilt = false;
 
@@ -50,7 +50,7 @@ public final class AspectIds {
         if (aspectCacheBuilt) return;
         synchronized (ASPECT_BY_TAG) {
             if (aspectCacheBuilt) return;
-            for (Aspect aspect : Aspect.aspects.values()) {
+            for (Aspect aspect : Aspect.all().values()) {
                 if (aspect != null && aspect.getTag() != null) {
                     ASPECT_BY_TAG.putIfAbsent(aspect.getTag().toLowerCase(Locale.ROOT), aspect);
                 }

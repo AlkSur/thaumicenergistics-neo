@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.anti_ad.mc.ipn.api.IPNIgnore;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.client.gui.AspectGuiRenderer;
+import thaumcraft.api.client.ThaumcraftRender;
 import thaumicenergistics.common.network.ArcaneTerminalClearC2SPacket;
 
 /**
@@ -40,6 +40,18 @@ public class GuiArcaneCraftingTerminal extends MEStorageScreen<ContainerArcaneCr
         clearToPlayerInvBtn.setHalfSize(true);
         clearToPlayerInvBtn.setDisableBackground(true);
         widgets.add("clearToPlayerInv", clearToPlayerInvBtn);
+
+        // Write the grid's arcane recipe into a knowledge core in the player's inventory.
+        var writeCoreBtn = new appeng.client.gui.widgets.IconButton(btn -> menu.writeKnowledgeCore()) {
+            @Override
+            protected appeng.client.gui.Icon getIcon() {
+                return appeng.client.gui.Icon.ACCESS_WRITE;
+            }
+        };
+        writeCoreBtn.setHalfSize(true);
+        writeCoreBtn.setDisableBackground(true);
+        writeCoreBtn.setMessage(Component.translatable("thaumicenergistics.arcane_terminal.write_core"));
+        widgets.add("writeKnowledgeCore", writeCoreBtn);
 
         // 打开终端时上报 AE2 设置"关闭时自动清理合成槽"——服务端在菜单 removed 时兜底清理
         sendClearOnCloseSetting();
@@ -117,7 +129,7 @@ public class GuiArcaneCraftingTerminal extends MEStorageScreen<ContainerArcaneCr
                 int x = (col == 0) ? 10 : 80;
                 int y = anchorY + aspectOffsets[row];
 
-                AspectGuiRenderer.draw(guiGraphics, aspect, x, y, ICON_SIZE, 1.0f);
+                ThaumcraftRender.drawAspect(guiGraphics, aspect, x, y, ICON_SIZE, 1.0f);
 
                 String amountStr = String.valueOf(entry.getValue());
                 int textX = x + ICON_SIZE - this.font.width(amountStr) + 1;

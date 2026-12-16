@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.common.essentia.EssentiaTransport;
+import thaumcraft.api.aspects.IEssentiaTransport;
 import thaumicenergistics.common.integration.appeng.IEssentiaInterfaceLogic;
 
 /**
@@ -15,7 +15,7 @@ import thaumicenergistics.common.integration.appeng.IEssentiaInterfaceLogic;
  * TC port.261 按 common EssentiaTransport 寻址；仅暴露接口缓存，不直接暴露网络库存。
  */
 @Mixin(value = InterfaceBlockEntity.class, remap = false)
-public abstract class MixinInterfaceBlockEntity implements EssentiaTransport {
+public abstract class MixinInterfaceBlockEntity implements IEssentiaTransport {
 
     /** 目标类自身声明的 {@code getInterfaceLogic}（:112，@Override 覆写 InterfaceLogicHost）——@Shadow 合法。 */
     @Shadow

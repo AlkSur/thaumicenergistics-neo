@@ -15,6 +15,7 @@ public final class ThEOptionalMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".compat.aae.")) {
             return loaded("advanced_ae") && (mixinClassName.endsWith("Essentia") || !loaded("appflux"));
         }
+        if (mixinClassName.contains(".compat.eae.")) return loaded("extendedae");
         if (!mixinClassName.contains(".eap.")) return true;
         return loaded("extendedae_plus");
     }

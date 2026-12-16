@@ -96,6 +96,30 @@ public final class ModBlocks {
     private static final BlockBehaviour.Properties PA = P.noOcclusion();
 
     public static final DeferredBlock<Block> ESSENTIA_PROVIDER = REGISTRY.register("essentia_provider", () -> new NetworkStatusEntityBlock(P) { public BlockEntity newBlockEntity(BlockPos pos, BlockState st) { return new TileEssentiaProvider(pos, st); } });
+    /** Runs an infusion altar for a pattern provider; remembers who placed it, for the research check. */
+    public static final DeferredBlock<Block> INFUSION_DRIVER = REGISTRY.register("infusion_driver", () -> new NetworkStatusEntityBlock(P) {
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState st) { return new thaumicenergistics.common.tiles.TileInfusionDriver(pos, st); }
+        @Override
+        public void setPlacedBy(net.minecraft.world.level.Level level, BlockPos pos, BlockState st,
+                @org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity placer, net.minecraft.world.item.ItemStack stack) {
+            super.setPlacedBy(level, pos, st, placer, stack);
+            if (!level.isClientSide() && placer instanceof net.minecraft.world.entity.player.Player player
+                    && level.getBlockEntity(pos) instanceof thaumicenergistics.common.tiles.TileInfusionDriver driver) {
+                driver.setOwner(player);
+            }
+        }
+        @Override
+        protected net.minecraft.world.InteractionResult useWithoutItem(BlockState st, net.minecraft.world.level.Level level, BlockPos pos,
+                net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+            if (!level.isClientSide() && level.getBlockEntity(pos) instanceof thaumicenergistics.common.tiles.TileInfusionDriver driver) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "thaumicenergistics.infusion_driver.status",
+                        net.minecraft.network.chat.Component.translatable(
+                                "thaumicenergistics.infusion_driver.status." + driver.status())), true);
+            }
+            return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide());
+        }
+    });
     public static final DeferredBlock<Block> INFUSION_PROVIDER = REGISTRY.register("infusion_provider", () -> new NetworkStatusEntityBlock(P) { public BlockEntity newBlockEntity(BlockPos pos, BlockState st) { return new TileInfusionProvider(pos, st); } });
     public static final DeferredBlock<Block> ARCANE_ASSEMBLER = REGISTRY.register("arcane_assembler", () -> new NetworkStatusEntityBlock(PA) {
         public BlockEntity newBlockEntity(BlockPos pos, BlockState st) { return new TileArcaneAssembler(pos, st); }

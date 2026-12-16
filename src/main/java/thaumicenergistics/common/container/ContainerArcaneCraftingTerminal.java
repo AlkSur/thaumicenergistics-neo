@@ -31,9 +31,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
+import thaumcraft.api.wands.WandApi;
+import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.AspectList;
-import thaumcraft.common.items.TCFunctionalItems;
-import thaumcraft.common.lib.crafting.ThaumcraftCraftingManager;
+import thaumcraft.api.crafting.IArcaneRecipe;
 import thaumicenergistics.common.container.slot.ArcaneCraftingResultSlot;
 import thaumicenergistics.common.integration.ae2wt.AE2WTCompat;
 import thaumicenergistics.common.network.ArcaneTerminalClearC2SPacket;
@@ -73,9 +74,10 @@ public class ContainerArcaneCraftingTerminal extends MEStorageMenu implements IC
         }
         visRecoveryTickCounter = 0;
         var craftContainer = this.craftingInventoryHost.getSubInventory(ArcaneCraftingTerminalPart.INV_CRAFTING).toContainer();
-        ItemStack arcaneResult = ThaumcraftCraftingManager.findMatchingArcaneRecipe(craftContainer, player);
+        IArcaneRecipe arcane = ThaumcraftApi.findArcaneRecipe(craftContainer, player);
+        ItemStack arcaneResult = arcane == null ? ItemStack.EMPTY : arcane.getCraftingResult(craftContainer);
         if (!arcaneResult.isEmpty()) {
-            AspectList aspects = ThaumcraftCraftingManager.findMatchingArcaneRecipeAspects(craftContainer, player);
+            AspectList aspects = arcane.cost(craftContainer);
             if (aspects != null && hasEnoughVis(aspects)) {
                 resultSlot.setDisplayedCraftingOutput(arcaneResult);
             }
@@ -136,9 +138,9 @@ public class ContainerArcaneCraftingTerminal extends MEStorageMenu implements IC
 
             @Override
             public boolean mayPlace(ItemStack stack) {
-                //只允许 TCFunctionalItems.WandCastingItem 类型的物品放入
+                //只允许法杖放入
                 // TC's workbench rule: wands only, no staffs (TEA2-05).
-                return thaumcraft.common.blockentities.ArcaneWorkbenchBlockEntity.isValidWand(stack);
+                return WandApi.fitsArcaneWorkbench(stack);
             }
 
             @Override
@@ -183,6 +185,26 @@ public class ContainerArcaneCraftingTerminal extends MEStorageMenu implements IC
         updateCurrentRecipeAndOutput();
 
         registerClientAction(ACTION_CLEAR_TO_PLAYER, this::clearToPlayerInventory);
+        registerClientAction(ACTION_WRITE_CORE, this::writeKnowledgeCore);
+    }
+
+    private static final String ACTION_WRITE_CORE = "writeKnowledgeCore";
+
+    /**
+     * Writes the arcane recipe in the grid into a knowledge core in the player's inventory (no inscriber needed);
+     * the player sees the outcome above the hotbar.
+     */
+    public void writeKnowledgeCore() {
+        if (isClientSide()) {
+            sendClientAction(ACTION_WRITE_CORE);
+            return;
+        }
+        var player = getPlayerInventory().player;
+        var grid = this.craftingInventoryHost.getSubInventory(ArcaneCraftingTerminalPart.INV_CRAFTING).toContainer();
+        var result = thaumicenergistics.common.crafting.KnowledgeCoreWriter.write(player, grid);
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                "thaumicenergistics.arcane_terminal.write_core." + result.name().toLowerCase(java.util.Locale.ROOT)),
+                true);
     }
 
     @Override
@@ -321,7 +343,7 @@ public class ContainerArcaneCraftingTerminal extends MEStorageMenu implements IC
         var player = getPlayerInventory().player;
         var grid = craftingInventoryHost.getSubInventory(ArcaneCraftingTerminalPart.INV_CRAFTING);
         var wand = craftingInventoryHost.getSubInventory(ArcaneCraftingTerminalPart.INV_WAND).getStackInSlot(0);
-        var match = ArcaneTerminalRecipeState.resolve(grid, wand, player);
+        var match = ArcaneTerminalRecipeState.resolve(grid, wand, player, this);
         // 客户端不清空服务端同步的奥术结果。
         if (!player.level().isClientSide() || !match.output().isEmpty()) {
             resultSlot.setDisplayedCraftingOutput(match.output());
@@ -348,10 +370,24 @@ public class ContainerArcaneCraftingTerminal extends MEStorageMenu implements IC
         var repoByItem = indexClientRepoByItem();
         var playerItems = getPlayerInventory().items;
         var reservedPlayerItems = new int[playerItems.size()];
+        // What is already in the grid counts too: the transfer puts it back first (CE #14).
+        var gridInv = this.craftingInventoryHost.getSubInventory(ArcaneCraftingTerminalPart.INV_CRAFTING);
+        var reservedGridItems = new int[gridInv.size()];
 
         for (var entry : ingredients.entrySet()) {
             var ingredient = entry.getValue();
             boolean found = false;
+
+            for (int i = 0; i < gridInv.size() && !found; i++) {
+                var stack = gridInv.getStackInSlot(i);
+                if (stack.getCount() - reservedGridItems[i] > 0 && ingredient.test(stack)) {
+                    reservedGridItems[i]++;
+                    found = true;
+                }
+            }
+            if (found) {
+                continue;
+            }
 
             for (int i = 0; i < playerItems.size(); i++) {
                 if (isPlayerInventorySlotLocked(i)) continue;
@@ -404,6 +440,24 @@ public class ContainerArcaneCraftingTerminal extends MEStorageMenu implements IC
         ItemStack[] items = ingredient.getItems();
         if (items.length == 0) {
             return ItemStack.EMPTY;
+        }
+
+        // 0) A variant already in the grid: it goes back to the network and is taken out again.
+        var gridInv = this.craftingInventoryHost.getSubInventory(ArcaneCraftingTerminalPart.INV_CRAFTING);
+        for (int i = 0; i < gridInv.size(); i++) {
+            var stack = gridInv.getStackInSlot(i);
+            if (stack.isEmpty() || !ingredient.test(stack)) continue;
+            AEItemKey key = AEItemKey.of(stack);
+            if (key == null) continue;
+            long inGrid = 0;
+            for (int j = 0; j < gridInv.size(); j++) {
+                if (key.matches(gridInv.getStackInSlot(j))) inGrid += gridInv.getStackInSlot(j).getCount();
+            }
+            long avail = inGrid + stored.getOrDefault(key, 0L) - reservedAmounts.getOrDefault(key, 0);
+            if (avail >= 1) {
+                reservedAmounts.merge(key, 1, Integer::sum);
+                return stack.copyWithCount(1);
+            }
         }
 
         // 1) ME 网络中有库存的变体

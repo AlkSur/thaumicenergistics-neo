@@ -1,5 +1,6 @@
 package thaumicenergistics.common.integration.tc;
 
+import thaumcraft.api.aspects.IEssentiaJar;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,7 +11,6 @@ import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.EssentiaCapabilities;
 import thaumcraft.api.aspects.IAspectContainer;
 import thaumcraft.api.aspects.IEssentiaTransport;
-import thaumcraft.common.blockentities.JarBlockEntity;
 import thaumicenergistics.api.storage.AspectStack;
 
 /** TC 能力优先，固定版本的炼金炉等遗留容器由兼容回退处理。 */
@@ -21,7 +21,7 @@ public final class EssentiaEndpoints {
     /** ME accesses the jar's contents from any face; other machines retain their sided ports. */
     @Nullable
     public static Direction accessSide(BlockEntity be, @Nullable Direction side) {
-        return be instanceof JarBlockEntity && side != null ? Direction.UP : side;
+        return be instanceof IEssentiaJar && side != null ? Direction.UP : side;
     }
 
     @Nullable
@@ -116,7 +116,7 @@ public final class EssentiaEndpoints {
     public static int insert(BlockEntity be, ResourceLocation id, int amount, @Nullable Direction side) {
         var provider = thaumicenergistics.api.essentia.EssentiaEndpointProviders.find(be);
         if (provider != null) return provider.insert(be, id, amount, side);
-        if (amount <= 0 || (be instanceof JarBlockEntity jar
+        if (amount <= 0 || (be instanceof IEssentiaJar jar
                 && !jar.doesContainerAccept(AspectIds.findAspectById(id)))) return 0;
         side = accessSide(be, side);
         var transport = transport(be, side);

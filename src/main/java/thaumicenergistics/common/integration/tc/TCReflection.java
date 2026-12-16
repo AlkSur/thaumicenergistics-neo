@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.aspects.IAspectContainer;
-import thaumcraft.common.essentia.EssentiaTransport;
+import thaumcraft.api.aspects.IEssentiaTransport;
 import thaumicenergistics.api.storage.AspectStack;
 
 public final class TCReflection {
@@ -62,7 +62,7 @@ public final class TCReflection {
             if (fromFurnace != null) return fromFurnace;
         }
 
-        if (be instanceof EssentiaTransport transport) {
+        if (be instanceof IEssentiaTransport transport) {
             for (Direction face : Direction.values()) {
                 if (!transport.canOutputTo(face)) continue;
                 Aspect aspect = transport.getEssentiaType(face);
@@ -185,7 +185,7 @@ public final class TCReflection {
             return result;
         }
         // TC 管道接口
-        if (be instanceof EssentiaTransport transport) {
+        if (be instanceof IEssentiaTransport transport) {
             for (Direction face : Direction.values()) {
                 if (!transport.canOutputTo(face)) continue;
                 Aspect aspect = transport.getEssentiaType(face);

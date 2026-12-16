@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import thaumcraft.common.items.TCFunctionalItems;
+import thaumcraft.api.wands.WandApi;
 import thaumicenergistics.ThaumicEnergistics;
 import thaumicenergistics.common.items.ItemFocusAEWrench;
 import thaumicenergistics.init.ModItems;
@@ -26,11 +26,11 @@ public final class WrenchFocusHandler {
         Level level = player.level();
         ItemStack heldStack = player.getMainHandItem();
 
-        if (!(heldStack.getItem() instanceof TCFunctionalItems.WandCastingItem wand)) {
+        if (!WandApi.isWand(heldStack)) {
             return;
         }
 
-        ItemStack focusStack = wand.getFocus(heldStack);
+        ItemStack focusStack = WandApi.getFocus(heldStack);
         if (focusStack.isEmpty() || focusStack.getItem() != ModItems.FOCUS_AEWRENCH.get()) {
             return;
         }

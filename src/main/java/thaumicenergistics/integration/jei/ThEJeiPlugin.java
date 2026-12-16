@@ -88,8 +88,8 @@ public class ThEJeiPlugin implements IModPlugin {
             return;
         }
         List<AspectIngredient> ingredients = new ArrayList<>();
-        if (Aspect.aspects != null) {
-            for (Aspect aspect : Aspect.aspects.values()) {
+        if (Aspect.all() != null) {
+            for (Aspect aspect : Aspect.all().values()) {
                 if (aspect != null && aspect.getTag() != null) {
                     ingredients.add(new AspectIngredient(aspect));
                 }

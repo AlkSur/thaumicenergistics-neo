@@ -32,6 +32,9 @@ public abstract class ThEBaseEntityBlock extends Block implements EntityBlock {
         if (type == ModBlockEntities.ESSENTIA_PROVIDER.get()) {
             return createTicker((lvl, pos, st, be) -> ((TileEssentiaProvider) be).serverTick());
         }
+        if (type == ModBlockEntities.INFUSION_DRIVER.get()) {
+            return createTicker((lvl, pos, st, be) -> ((thaumicenergistics.common.tiles.TileInfusionDriver) be).serverTick());
+        }
         if (type == ModBlockEntities.INFUSION_PROVIDER.get()) {
             return createTicker((lvl, pos, st, be) -> ((TileInfusionProvider) be).serverTick());
         }

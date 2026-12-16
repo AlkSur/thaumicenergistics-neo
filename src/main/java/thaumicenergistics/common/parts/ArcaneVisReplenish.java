@@ -6,7 +6,7 @@ import appeng.parts.p2p.P2PTunnelPart;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.common.items.TCFunctionalItems;
+import thaumcraft.api.wands.WandApi;
 import thaumicenergistics.common.integration.tc.TCReflection;
 
 /**
@@ -65,10 +65,10 @@ public final class ArcaneVisReplenish {
 
     /** Avoid ticking a passive connection when the wand is absent, unsupported, or already full. */
     public static boolean needsCharge(ItemStack stack) {
-        if (stack.isEmpty() || !(stack.getItem() instanceof TCFunctionalItems.WandCastingItem wand)) return false;
-        int capacity = wand.getMaxVis(stack);
+        if (stack.isEmpty() || !WandApi.isWand(stack)) return false;
+        long capacity = WandApi.getMaxVis(stack);
         for (Aspect primal : Aspect.getPrimalAspects()) {
-            if (wand.getVis(stack, primal) < capacity) return true;
+            if (WandApi.getVis(stack, primal) < capacity) return true;
         }
         return false;
     }
@@ -101,7 +101,7 @@ public final class ArcaneVisReplenish {
      */
     public static boolean replenishAuto(IGrid grid, ItemStack wandStack) {
         if (grid == null || wandStack.isEmpty()
-                || !(wandStack.getItem() instanceof TCFunctionalItems.WandCastingItem)) {
+                || !WandApi.isWand(wandStack)) {
             return false;
         }
         boolean changed = false;
@@ -115,25 +115,25 @@ public final class ArcaneVisReplenish {
 
     /** No wand, not a wand, or every primal already at capacity: nothing to charge. */
     public static boolean isFull(ItemStack wandStack) {
-        if (wandStack.isEmpty() || !(wandStack.getItem() instanceof TCFunctionalItems.WandCastingItem wand)) {
+        if (wandStack.isEmpty() || !WandApi.isWand(wandStack)) {
             return true;
         }
-        int maxVis = wand.getMaxVis(wandStack);
+        long maxVis = WandApi.getMaxVis(wandStack);
         for (Aspect primal : Aspect.getPrimalAspects()) {
-            if (wand.getVis(wandStack, primal) < maxVis) return false;
+            if (WandApi.getVis(wandStack, primal) < maxVis) return false;
         }
         return true;
     }
 
     /** 共享核心充能循环：从单个要素中继接口为法杖补 vis；每 tick 申请真实量（与池子每 tick 重置对齐），vis 守恒。 */
     private static boolean chargeFrom(VisInterfacePart visSource, ItemStack wandStack) {
-        if (wandStack.isEmpty() || !(wandStack.getItem() instanceof TCFunctionalItems.WandCastingItem wand)) {
+        if (wandStack.isEmpty() || !WandApi.isWand(wandStack)) {
             return false;
         }
         boolean changed = false;
-        int maxVis = wand.getMaxVis(wandStack);
+        long maxVis = WandApi.getMaxVis(wandStack);
         for (Aspect primal : Aspect.getPrimalAspects()) {
-            int needed = maxVis - wand.getVis(wandStack, primal);
+            int needed = (int) Math.min(Integer.MAX_VALUE, maxVis - WandApi.getVis(wandStack, primal));
             if (needed <= 0) {
                 continue;
             }
@@ -143,7 +143,7 @@ public final class ArcaneVisReplenish {
             }
             int got = visSource.consumeVis(id, Math.min(MAX_CVIS_PER_TICK, needed));
             if (got > 0) {
-                wand.addRealVis(wandStack, primal, got, true);
+                WandApi.addVis(wandStack, primal, got, true);
                 changed = true;
             }
         }

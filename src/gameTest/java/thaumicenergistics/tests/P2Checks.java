@@ -256,6 +256,9 @@ public final class P2Checks {
         var pedestal = BuiltInRegistries.BLOCK_ENTITY_TYPE.wrapAsHolder(TCBlockEntityTypes.WAND_RECHARGE_PEDESTAL.get());
         helper.assertTrue(pedestal.is(TCReflection.ESSENTIA_STORE_BLACKLIST),
                 "The wand recharge pedestal is blacklisted through the tag");
+        var manaPod = BuiltInRegistries.BLOCK_ENTITY_TYPE.wrapAsHolder(TCBlockEntityTypes.MANA_POD.get());
+        helper.assertTrue(manaPod.is(TCReflection.ESSENTIA_STORE_BLACKLIST),
+                "A ripe mana pod only shows its aspect and is blacklisted through the tag");
         helper.succeed();
     }
 }

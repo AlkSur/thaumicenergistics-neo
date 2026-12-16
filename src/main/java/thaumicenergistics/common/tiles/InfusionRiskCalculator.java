@@ -10,9 +10,9 @@ import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.aspects.IAspectSource;
+import thaumcraft.api.crafting.IInfusionMatrix;
+import thaumcraft.api.crafting.IInfusionPedestal;
 import thaumcraft.api.crafting.InfusionRecipe;
-import thaumcraft.common.blockentities.InfusionMatrixBlockEntity;
-import thaumcraft.common.blockentities.PedestalBlockEntity;
 import thaumicenergistics.common.tiles.TileInfusionMonitor.RiskData;
 
 /**
@@ -35,16 +35,16 @@ public final class InfusionRiskCalculator {
     private InfusionRiskCalculator() {}
 
     /** 附近注魔矩阵信息。 */
-    public record InfusionMatrixInfo(BlockPos matrixPos, InfusionMatrixBlockEntity matrix) {}
+    public record InfusionMatrixInfo(BlockPos matrixPos, IInfusionMatrix matrix) {}
 
     /** 扫描指定位置附近的注魔矩阵（取最近的）。 */
     public static InfusionMatrixInfo scanNearbyMatrix(Level level, BlockPos center) {
-        InfusionMatrixBlockEntity[] nearest = {null};
+        IInfusionMatrix[] nearest = {null};
         int[] bestDist = {Integer.MAX_VALUE};
         forEachLoadedBlockEntity(level,
                 center.offset(-MATRIX_SEARCH_RADIUS, -4, -MATRIX_SEARCH_RADIUS),
                 center.offset(MATRIX_SEARCH_RADIUS, 4, MATRIX_SEARCH_RADIUS), be -> {
-                    if (be instanceof InfusionMatrixBlockEntity matrix) {
+                    if (be instanceof IInfusionMatrix matrix) {
                         int dist = (int) be.getBlockPos().distSqr(center);
                         if (dist < bestDist[0]) {
                             bestDist[0] = dist;
@@ -52,7 +52,7 @@ public final class InfusionRiskCalculator {
                         }
                     }
                 });
-        return nearest[0] != null ? new InfusionMatrixInfo(nearest[0].getBlockPos(), nearest[0]) : null;
+        return nearest[0] != null ? new InfusionMatrixInfo(posOf(nearest[0]), nearest[0]) : null;
     }
 
     /**
@@ -82,7 +82,7 @@ public final class InfusionRiskCalculator {
      * 复制 matches 匹配当前祭坛布局的配方（忽略研究门禁），得出配方基础不稳定 + 祭坛对称度。
      */
     public static RiskData computeRisk(Level level, InfusionMatrixInfo info) {
-        InfusionMatrixBlockEntity matrix = info.matrix();
+        IInfusionMatrix matrix = info.matrix();
         boolean crafting = matrix.crafting();
         int symmetry = matrix.symmetry();
         int recipeInstability;
@@ -149,24 +149,24 @@ public final class InfusionRiskCalculator {
 
     /** 未注魔时估算匹配配方的配方基础不稳定（复制 matches 但忽略研究门禁）。 */
     private static int estimateRecipeInstability(Level level, InfusionMatrixInfo info) {
-        InfusionMatrixBlockEntity matrix = info.matrix();
+        IInfusionMatrix matrix = info.matrix();
         try {
             // 取中央柱物品（注魔矩阵正下方 2 格）
-            PedestalBlockEntity center = level.getBlockEntity(info.matrixPos().below(2)) instanceof PedestalBlockEntity ped
+            IInfusionPedestal center = level.getBlockEntity(info.matrixPos().below(2)) instanceof IInfusionPedestal ped
                     ? ped : null;
             if (center == null || center.heldStack().isEmpty()) {
                 return 0;
             }
             ItemStack central = center.heldStack();
             // Pedestal items around the matrix: per column, the highest pedestal below it (TC's layout).
-            java.util.Map<Long, PedestalBlockEntity> columns = new java.util.HashMap<>();
+            java.util.Map<Long, IInfusionPedestal> columns = new java.util.HashMap<>();
             BlockPos m = info.matrixPos();
             forEachLoadedBlockEntity(level, m.offset(-8, -10, -8), m.offset(8, -1, 8), be -> {
-                if (!(be instanceof PedestalBlockEntity ped) || ped.heldStack().isEmpty()) return;
+                if (!(be instanceof IInfusionPedestal ped) || ped.heldStack().isEmpty()) return;
                 BlockPos p = be.getBlockPos();
                 if (p.getX() == m.getX() && p.getZ() == m.getZ()) return;
                 long column = ((long) p.getX() << 32) ^ (p.getZ() & 0xffffffffL);
-                columns.merge(column, ped, (a1, b1) -> a1.getBlockPos().getY() >= b1.getBlockPos().getY() ? a1 : b1);
+                columns.merge(column, ped, (a1, b1) -> posOf(a1).getY() >= posOf(b1).getY() ? a1 : b1);
             });
             List<ItemStack> components = new java.util.ArrayList<>();
             for (var ped : columns.values()) components.add(ped.heldStack());
@@ -215,5 +215,10 @@ public final class InfusionRiskCalculator {
                     }
                 });
         return totals;
+    }
+
+    /** Thaumcraft's matrix and pedestal are block entities; the API interfaces carry no position. */
+    private static BlockPos posOf(Object blockEntity) {
+        return ((net.minecraft.world.level.block.entity.BlockEntity) blockEntity).getBlockPos();
     }
 }

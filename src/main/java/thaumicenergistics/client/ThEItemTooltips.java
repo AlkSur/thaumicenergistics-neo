@@ -23,6 +23,7 @@ public final class ThEItemTooltips {
             Map.entry("essentia_provider", "ESSENTIAPROVIDER"),
             Map.entry("essentia_provider_connection", "ESSENTIAPROVIDER"),
             Map.entry("infusion_provider", "INFUSIONPROVIDER"),
+            Map.entry("infusion_driver", "INFUSIONDRIVER"),
             Map.entry("arcane_assembler", "ARCANEASSEMBLER"),
             Map.entry("essentia_vibration_chamber", "ESSENTIAVIBRATIONCHAMBER"),
             Map.entry("knowledge_inscriber", "KNOWLEDGEINSCRIBER"),

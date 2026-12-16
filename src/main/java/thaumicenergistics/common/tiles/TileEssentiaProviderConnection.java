@@ -10,7 +10,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.aspects.IEssentiaTransport;
-import thaumcraft.common.essentia.EssentiaTransport;
 import thaumicenergistics.init.ModBlockEntities;
 import thaumicenergistics.init.ModBlocks;
 
@@ -18,7 +17,7 @@ import thaumicenergistics.init.ModBlocks;
  * 源质无线接收器：通过无线连接器与源质供应器建立连接后，
  * 作为纯中继（无 AE 节点），把 TC 管道/炼金塔的取源质请求转发到连接的供应器。
  */
-public class TileEssentiaProviderConnection extends BlockEntity implements IEssentiaTransport, EssentiaTransport {
+public class TileEssentiaProviderConnection extends BlockEntity implements IEssentiaTransport {
 
     /** 连接的源质供应器坐标（null = 未连接）。 */
     private BlockPos linkedProviderPos;

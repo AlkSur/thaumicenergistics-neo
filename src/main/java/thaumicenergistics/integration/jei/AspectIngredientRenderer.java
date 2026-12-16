@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.TooltipFlag;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.client.gui.AspectGuiRenderer;
+import thaumcraft.api.client.ThaumcraftRender;
 
 public class AspectIngredientRenderer implements IIngredientRenderer<AspectIngredient> {
 
@@ -20,7 +20,7 @@ public class AspectIngredientRenderer implements IIngredientRenderer<AspectIngre
     @Override
     public void render(GuiGraphics guiGraphics, AspectIngredient ingredient) {
         if (ingredient != null && ingredient.aspect() != null) {
-            AspectGuiRenderer.draw(guiGraphics, ingredient.aspect(), 0, 0, SIZE, 1.0f);
+            ThaumcraftRender.drawAspect(guiGraphics, ingredient.aspect(), 0, 0, SIZE, 1.0f);
         }
     }
 

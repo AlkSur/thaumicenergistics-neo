@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "online=false": {
+      "model": "thaumicenergistics:block/infusion_driver"
+    },
+    "online=true": {
+      "model": "thaumicenergistics:block/infusion_driver_on"
+    }
+  }
+}

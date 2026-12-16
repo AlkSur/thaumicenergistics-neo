@@ -14,6 +14,10 @@
     "ae2.interfaces.MixinInterfaceBlockEntity",
     "ae2.interfaces.MixinConfigMenuInventory",
     "ae2.crafting.MixinCraftingService",
+    "ae2.crafting.MixinCraftingCpuLogic",
+    "ae2.crafting.MixinPatternProviderLogic",
+    "ae2.crafting.AccessorCraftingService",
+    "ae2.crafting.AccessorCraftingLinkNexus",
     "tc.MixinVisRelayBlock",
     "tc.MixinGolemItems",
     "tc.MixinThaumcraftGolemEntity",
@@ -24,7 +28,7 @@
     "ae2.screen.MixinCraftConfirmScreen",
     "eap.MixinEAPInputEvents",
     "tc.MixinThaumonomiconScreen",
-    "tc.AccessorLegacyGolemModel"
+    "tc.MixinThaumonomiconGuideLink"
   ],
   "server": [],
   "injectors": {

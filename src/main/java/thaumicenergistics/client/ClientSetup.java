@@ -8,8 +8,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import thaumcraft.api.registry.ThaumcraftEntityTypes;
 import thaumcraft.client.renderers.entity.ThaumcraftGolemRenderer;
-import thaumcraft.common.registry.TCEntityTypes;
 import thaumicenergistics.ThaumicEnergistics;
 import thaumicenergistics.client.render.RenderTileArcaneAssembler;
 import thaumicenergistics.client.render.RenderTileBrainOfProbability;
@@ -38,7 +38,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void addEntityLayers(EntityRenderersEvent.AddLayers event) {
         // 给 Thaumcraft 的傀儡渲染器添加背包渲染层
-        EntityRenderer<?> renderer = event.getRenderer(TCEntityTypes.GOLEM.get());
+        EntityRenderer<?> renderer = event.getRenderer(ThaumcraftEntityTypes.GOLEM.get());
         if (renderer instanceof ThaumcraftGolemRenderer golemRenderer) {
             golemRenderer.addLayer(new GolemBackpackLayer(golemRenderer));
         }

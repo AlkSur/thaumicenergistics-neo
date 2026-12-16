@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
-import thaumcraft.common.entities.golem.ThaumcraftGolemEntity;
+import thaumcraft.api.golems.IGolem;
 import thaumicenergistics.api.grid.IEssentiaGrid;
 
 /**
@@ -28,14 +28,14 @@ import thaumicenergistics.api.grid.IEssentiaGrid;
  */
 public class WirelessAELinkGolem {
 
-    private final ThaumcraftGolemEntity golem;
+    private final IGolem golem;
     private final GlobalPos linkTarget;
     private IGrid cachedGrid;
     private IWirelessAccessPoint cachedAccessPoint;
     private IActionSource actionSource;
     private int tickCounter;
 
-    public WirelessAELinkGolem(ThaumcraftGolemEntity golem, GlobalPos linkTarget) {
+    public WirelessAELinkGolem(IGolem golem, GlobalPos linkTarget) {
         this.golem = golem;
         this.linkTarget = linkTarget;
     }
@@ -201,7 +201,7 @@ public class WirelessAELinkGolem {
         cachedAccessPoint = null;
         actionSource = null;
 
-        Level level = golem.level();
+        Level level = golem.asMob().level();
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -240,9 +240,9 @@ public class WirelessAELinkGolem {
             return false;
         }
 
-        double golemX = golem.getX();
-        double golemY = golem.getY();
-        double golemZ = golem.getZ();
+        double golemX = golem.asMob().getX();
+        double golemY = golem.asMob().getY();
+        double golemZ = golem.asMob().getZ();
 
         for (WirelessAccessPointBlockEntity ap : accessPoints) {
             if (!ap.isActive()) {
@@ -272,7 +272,7 @@ public class WirelessAELinkGolem {
      * 物品交互速率（按 1.7.10 AIAENetworkGolem 速率表）。
      * 基础: 8/24/32，高级傀儡 ×2
      */
-    public static int getMaxItemRate(ThaumcraftGolemEntity golem) {
+    public static int getMaxItemRate(IGolem golem) {
         int[] ITEM_RATES = {8, 24, 32};
         int rateMult = golem.isAdvanced() ? 2 : 1;
         int orderUpgrades = Math.max(0, Math.min(2, golem.getUpgradeAmount(2)));
@@ -283,7 +283,7 @@ public class WirelessAELinkGolem {
      * 流体交互速率（按 1.7.10 AIAENetworkGolem 速率表）。
      * 基础: 100/250/500 mB，高级傀儡 ×2
      */
-    public static int getMaxFluidRate(ThaumcraftGolemEntity golem) {
+    public static int getMaxFluidRate(IGolem golem) {
         int[] FLUID_RATES = {100, 250, 500};
         int rateMult = golem.isAdvanced() ? 2 : 1;
         int orderUpgrades = Math.max(0, Math.min(2, golem.getUpgradeAmount(2)));
@@ -294,7 +294,7 @@ public class WirelessAELinkGolem {
      * 源质交互速率（按 1.7.10 AIAENetworkGolem 速率表）。
      * 基础: 4/12/16，高级傀儡 ×2
      */
-    public static int getMaxEssentiaRate(ThaumcraftGolemEntity golem) {
+    public static int getMaxEssentiaRate(IGolem golem) {
         int[] ESS_RATES = {4, 12, 16};
         int rateMult = golem.isAdvanced() ? 2 : 1;
         int orderUpgrades = Math.max(0, Math.min(2, golem.getUpgradeAmount(2)));

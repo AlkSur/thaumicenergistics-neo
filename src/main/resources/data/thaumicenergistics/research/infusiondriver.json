@@ -1,0 +1,50 @@
+{
+  "item": "thaumicenergistics:infusion_driver",
+  "flags": [
+    "round"
+  ],
+  "col": -6,
+  "row": -3,
+  "complexity": 3,
+  "key": "INFUSIONDRIVER",
+  "order": 223,
+  "category": "THAUMICENERGISTICS",
+  "pages": [
+    {
+      "type": "TEXT",
+      "text": "tc.research_text.INFUSIONDRIVER.stage.1"
+    },
+    {
+      "type": "INFUSION"
+    },
+    {
+      "type": "TEXT",
+      "text": "tc.research_text.INFUSIONDRIVER.stage.2"
+    }
+  ],
+  "text_pages": [
+    "tc.research_text.INFUSIONDRIVER.stage.1",
+    "tc.research_text.INFUSIONDRIVER.stage.2"
+  ],
+  "aspects": [
+    {
+      "aspect": "machina",
+      "amount": 10
+    },
+    {
+      "aspect": "praecantatio",
+      "amount": 8
+    },
+    {
+      "aspect": "ordo",
+      "amount": 8
+    },
+    {
+      "aspect": "motus",
+      "amount": 6
+    }
+  ],
+  "parents": [
+    "INFUSIONPROVIDER"
+  ]
+}

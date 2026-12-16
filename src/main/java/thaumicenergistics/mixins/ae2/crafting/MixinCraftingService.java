@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import thaumcraft.common.research.TCResearchManager;
+import thaumcraft.api.research.ResearchApi;
 import thaumicenergistics.common.integration.tc.PatternResearchHelper;
 import thaumicenergistics.common.network.ResearchGateErrorPacket;
 
@@ -63,9 +63,13 @@ public abstract class MixinCraftingService {
         for (IPatternDetails pattern : patterns) {
             String research = PatternResearchHelper.getResearch(pattern);
             if (research == null || research.isEmpty()) {
+                // An infusion laid out by a processing pattern needs a recipe the player knows (infusion driver).
+                research = PatternResearchHelper.missingInfusionResearch(pattern, player);
+            }
+            if (research == null || research.isEmpty()) {
                 continue; // 无研究要求
             }
-            if (!TCResearchManager.has(player, research)) {
+            if (!ResearchApi.isComplete(player, research)) {
                 // 通过自定义网络包发送研究键到客户端（AE2 errorDetail 不跨网络传输）
                 if (player instanceof ServerPlayer serverPlayer) {
                     PacketDistributor.sendToPlayer(

@@ -38,6 +38,12 @@ The <ItemLink id="thaumicenergistics:wireless_arcane_crafting_terminal" /> does 
 <ItemLink id="thaumicenergistics:vis_connector_card" /> it refills its wand while carried, including in a Curios
 slot. Press **I** (default) to open it from your inventory.
 
+With Polymorph installed, a grid that matches several ordinary recipes shows a button by the output slot to choose
+which one to craft.
+
+With a Thaumometer on the cursor, hover an item in any ME terminal to scan it, as you would in your inventory.
+While you hold it, items you have not scanned yet carry a small gold dot.
+
 ## Arcane Assembler
 
 <BlockImage id="thaumicenergistics:arcane_assembler" scale="2" />

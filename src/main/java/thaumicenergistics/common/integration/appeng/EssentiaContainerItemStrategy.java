@@ -98,6 +98,8 @@ public final class EssentiaContainerItemStrategy
         int capacity = ThEEssentiaContainers.isJar(context.stack()) ? 64 : 8;
         int inserted = (int) Math.min(amount, Math.max(0, capacity - contents.getAmount(aspect)));
         if (inserted <= 0) return 0;
+        // A Thaumcraft phial always holds a whole 8: AE2's single-unit fill would make a 1-essentia phial.
+        if (ThEEssentiaContainers.isPhial(context.stack()) && contents.getAmount(aspect) + inserted != capacity) return 0;
         contents.add(aspect, inserted);
         var replacement = EssentiaItemContainers.withContents(context.stack(), contents);
         if (replacement == null) return 0;

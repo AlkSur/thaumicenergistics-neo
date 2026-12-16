@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.aspects.IEssentiaContainerItem;
-import thaumcraft.common.entities.golem.ThaumcraftGolemEntity;
+import thaumcraft.api.golems.IGolem;
 import thaumicenergistics.ThaumicEnergistics;
 import thaumicenergistics.common.integration.tc.TCReflection;
 import thaumicenergistics.common.network.GolemBackpackSyncPacket;
@@ -47,27 +47,27 @@ public final class GolemBackpackTickHandler {
 
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ThaumcraftGolemEntity golem)) {
+        if (!(event.getEntity() instanceof IGolem golem)) {
             return;
         }
 
-        if (!(golem.level() instanceof ServerLevel)) {
+        if (!(golem.asMob().level() instanceof ServerLevel)) {
             return;
         }
 
         if (!GolemBackpackHandler.hasBackpack(golem)) {
             // 无背包：状态置位后补发一次 STATUS_NO_BACKPACK，清除客户端残留渲染
-            var pd = golem.getPersistentData();
+            var pd = golem.asMob().getPersistentData();
             if (!pd.getBoolean("ThEWifiNoBackpackSynced")) {
                 pd.putBoolean("ThEWifiNoBackpackSynced", true);
-                PacketDistributor.sendToPlayersTrackingEntity(golem,
-                        new GolemBackpackSyncPacket(golem.getId(),
+                PacketDistributor.sendToPlayersTrackingEntity(golem.asMob(),
+                        new GolemBackpackSyncPacket(golem.asMob().getId(),
                                 GolemBackpackSyncPacket.STATUS_NO_BACKPACK, 0));
             }
             return;
         }
         // 有背包：清除无背包标记，允许下次卸载后再同步
-        golem.getPersistentData().remove("ThEWifiNoBackpackSynced");
+        golem.asMob().getPersistentData().remove("ThEWifiNoBackpackSynced");
 
         GlobalPos linkTarget = GolemBackpackHandler.getBackpackLink(golem);
         if (linkTarget == null) {
@@ -78,13 +78,13 @@ public final class GolemBackpackTickHandler {
         syncBackpackStatus(golem, linkTarget);
 
         // 冷却检查：使用傀儡的 persistentData 存储冷却计时器
-        int cooldown = golem.getPersistentData().getInt("ThEWifiCooldown");
+        int cooldown = golem.asMob().getPersistentData().getInt("ThEWifiCooldown");
         if (cooldown > 0) {
-            golem.getPersistentData().putInt("ThEWifiCooldown", cooldown - 1);
+            golem.asMob().getPersistentData().putInt("ThEWifiCooldown", cooldown - 1);
             return;
         }
 
-        golem.getPersistentData().putInt("ThEWifiCooldown", NETWORK_COOLDOWN);
+        golem.asMob().getPersistentData().putInt("ThEWifiCooldown", NETWORK_COOLDOWN);
 
         WirelessAELinkGolem link = new WirelessAELinkGolem(golem, linkTarget);
         if (!link.isConnected()) {
@@ -106,7 +106,7 @@ public final class GolemBackpackTickHandler {
     /**
      * GATHER 核心 (ID=2): 傀儡手持物品时存入 AE 网络（对应 1.7.10 AIGolemWifiGather）。
      */
-    private static void doGather(ThaumcraftGolemEntity golem, WirelessAELinkGolem link, int maxRate) {
+    private static void doGather(IGolem golem, WirelessAELinkGolem link, int maxRate) {
         ItemStack held = golem.carried();
         if (held.isEmpty()) {
             return;
@@ -124,7 +124,7 @@ public final class GolemBackpackTickHandler {
      * FILL 核心 (ID=0): 从 AE 网络提取物品给傀儡，用于填充 home 容器（对应 1.7.10 AIGolemWifiFill）。
      * 与 TC 原版 workFill 的区别：原版从附近标记容器取物，无线背包版直接从 ME 网络取。
      */
-    private static void doFill(ThaumcraftGolemEntity golem, WirelessAELinkGolem link, int maxRate) {
+    private static void doFill(IGolem golem, WirelessAELinkGolem link, int maxRate) {
         if (!golem.carried().isEmpty()) {
             return;
         }
@@ -176,16 +176,16 @@ public final class GolemBackpackTickHandler {
      * 获取傀儡 home 位置的容器（对应 TC 的 homeContainer）。
      */
     @Nullable
-    private static Container getHomeContainer(ThaumcraftGolemEntity golem) {
+    private static Container getHomeContainer(IGolem golem) {
         BlockPos home = golem.home();
         BlockPos apparatusPos = home.relative(golem.homeFacing().getOpposite());
 
-        Container container = containerAt(golem.level(), apparatusPos);
+        Container container = containerAt(golem.asMob().level(), apparatusPos);
         if (container != null) {
             return container;
         }
 
-        return containerAt(golem.level(), home);
+        return containerAt(golem.asMob().level(), home);
     }
 
     @Nullable
@@ -231,13 +231,13 @@ public final class GolemBackpackTickHandler {
     /**
      * 每 SYNC_COOLDOWN tick 发送背包连接状态 S2C 包（替代 1.7.10 DataWatcher 同步）。
      */
-    private static void syncBackpackStatus(ThaumcraftGolemEntity golem, GlobalPos linkTarget) {
-        int syncCooldown = golem.getPersistentData().getInt("ThEWifiSyncCooldown");
+    private static void syncBackpackStatus(IGolem golem, GlobalPos linkTarget) {
+        int syncCooldown = golem.asMob().getPersistentData().getInt("ThEWifiSyncCooldown");
         if (syncCooldown > 0) {
-            golem.getPersistentData().putInt("ThEWifiSyncCooldown", syncCooldown - 1);
+            golem.asMob().getPersistentData().putInt("ThEWifiSyncCooldown", syncCooldown - 1);
             return;
         }
-        golem.getPersistentData().putInt("ThEWifiSyncCooldown", SYNC_COOLDOWN);
+        golem.asMob().getPersistentData().putInt("ThEWifiSyncCooldown", SYNC_COOLDOWN);
 
         WirelessAELinkGolem link = new WirelessAELinkGolem(golem, linkTarget);
         boolean inRange = link.isConnected();
@@ -248,14 +248,14 @@ public final class GolemBackpackTickHandler {
         BackpackSkins skin = GolemBackpackHandler.getBackpackSkin(golem);
 
         GolemBackpackSyncPacket packet = new GolemBackpackSyncPacket(
-                golem.getId(), status, skin.ordinal());
-        PacketDistributor.sendToPlayersTrackingEntity(golem, packet);
+                golem.asMob().getId(), status, skin.ordinal());
+        PacketDistributor.sendToPlayersTrackingEntity(golem.asMob(), packet);
     }
 
     /**
      * LIQUID 核心 (ID=5): 从 AE 网络提取流体给傀儡（对应 1.7.10 AIGolemWifiLiquid）。
      */
-    private static void doLiquid(ThaumcraftGolemEntity golem, WirelessAELinkGolem link) {
+    private static void doLiquid(IGolem golem, WirelessAELinkGolem link) {
         FluidStack carried = golem.fluidCarried();
         if (!carried.isEmpty()) {
             return;
@@ -299,11 +299,11 @@ public final class GolemBackpackTickHandler {
         data.remove(NBT_FROM_NETWORK_TIME);
     }
 
-    private static void doEssentia(ThaumcraftGolemEntity golem, WirelessAELinkGolem link) {
+    private static void doEssentia(IGolem golem, WirelessAELinkGolem link) {
         Aspect aspect = golem.essentiaCarried();
         int amount = golem.essentiaAmount();
-        var data = golem.getPersistentData();
-        long now = golem.level().getGameTime();
+        var data = golem.asMob().getPersistentData();
+        long now = golem.asMob().level().getGameTime();
 
         if (aspect != null && amount > 0) {
             // Essentia this core just took from the network is on its way to a jar: do not put it straight

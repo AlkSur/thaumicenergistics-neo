@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "extendedae"
+    }
+  ],
+  "type": "extendedae:crystal_fixer",
+  "chance": 8000,
+  "fuel": {
+    "ingredient": {
+      "item": "thaumicenergistics:mystic_crystal"
+    }
+  },
+  "input": {
+    "count": 1,
+    "id": "thaumicenergistics:damaged_budding_thaumic_crystal"
+  },
+  "output": {
+    "count": 1,
+    "id": "thaumicenergistics:chipped_budding_thaumic_crystal"
+  }
+}

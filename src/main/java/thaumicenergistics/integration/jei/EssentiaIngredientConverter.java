@@ -12,7 +12,7 @@ import thaumicenergistics.common.integration.tc.TCReflection;
 
 /**
  * 源质转换器：GenericStack(AEssentiaKey) ↔ AspectIngredient。
- * 通过 ServiceLoader 自动注册到 AE2-JEI-Integration。
+ * 由 {@link Ae2JeiCompat} 在未装 scex_aspect_jei 时注册到 AE2-JEI-Integration。
  * 实现从 JEI 拖拽源质到 AE2 筛选槽的功能。
  */
 public class EssentiaIngredientConverter implements IngredientConverter<AspectIngredient> {

@@ -17,13 +17,13 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.common.items.TCFunctionalItems;
 import thaumicenergistics.common.items.WirelessArcaneCraftingTerminalItem;
 import thaumicenergistics.common.items.WirelessArcaneCraftingTerminalMenuHost;
 import thaumicenergistics.common.parts.VisInterfacePart;
 import thaumicenergistics.common.parts.WirelessArcaneChargingHandler;
 import thaumicenergistics.init.ModComponents;
 import thaumicenergistics.init.ModItems;
+import thaumcraft.common.items.WandCastingItem;
 
 /** 隔离无线链路之外的世界搭建，验证真实玩家 tick、法杖组件及卡片门控。 */
 final class WirelessChargingChecks {
@@ -108,9 +108,9 @@ final class WirelessChargingChecks {
         Upgrades.add(ModItems.VIS_CONNECTOR_CARD.get(), terminalItem, 1);
         var terminal = new ItemStack(terminalItem);
         var wandItem = BuiltInRegistries.ITEM.stream()
-                .filter(item -> item instanceof TCFunctionalItems.WandCastingItem).findFirst().orElseThrow();
+                .filter(item -> item instanceof WandCastingItem).findFirst().orElseThrow();
         var wand = new ItemStack(wandItem);
-        var casting = (TCFunctionalItems.WandCastingItem) wandItem;
+        var casting = (WandCastingItem) wandItem;
         terminal.set(ModComponents.WAND_INV.get(), ItemContainerContents.fromItems(List.of(wand)));
         player.getInventory().setItem(0, terminal);
         // 不打开终端菜单，验证后台 tick 对保存的法杖组件生效。
@@ -128,7 +128,7 @@ final class WirelessChargingChecks {
         chargingNode = null;
     }
 
-    private static int vis(ItemStack terminal, TCFunctionalItems.WandCastingItem casting) {
+    private static int vis(ItemStack terminal, WandCastingItem casting) {
         return casting.getVis(terminal.get(ModComponents.WAND_INV.get()).getStackInSlot(0), Aspect.AIR);
     }
 }

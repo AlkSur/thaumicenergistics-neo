@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import thaumcraft.common.entities.golem.ThaumcraftGolemEntity;
+import thaumcraft.api.golems.IGolem;
 import thaumicenergistics.client.render.layer.GolemBackpackLayer;
 import thaumicenergistics.common.entities.BackpackSkins;
 
@@ -24,15 +24,15 @@ public final class GolemBackpackClientData {
     private GolemBackpackClientData() {}
 
     /** 傀儡 → 连接状态 (0=无背包, 1=在范围内, 2=超出范围) */
-    private static final Map<ThaumcraftGolemEntity, Integer> connectionStatusMap = new WeakHashMap<>();
+    private static final Map<IGolem, Integer> connectionStatusMap = new WeakHashMap<>();
 
     /** 傀儡 → 皮肤 */
-    private static final Map<ThaumcraftGolemEntity, BackpackSkins> skinMap = new WeakHashMap<>();
+    private static final Map<IGolem, BackpackSkins> skinMap = new WeakHashMap<>();
 
     /**
      * 更新傀儡的背包数据（由网络包处理器调用）。
      */
-    public static void update(ThaumcraftGolemEntity golem, int connectionStatus, int skinOrdinal) {
+    public static void update(IGolem golem, int connectionStatus, int skinOrdinal) {
         if (connectionStatus == GolemBackpackSyncPacket.STATUS_NO_BACKPACK) {
             connectionStatusMap.remove(golem);
             skinMap.remove(golem);
@@ -47,28 +47,28 @@ public final class GolemBackpackClientData {
      *
      * @return 0=无背包, 1=在范围内, 2=超出范围
      */
-    public static int getConnectionStatus(ThaumcraftGolemEntity golem) {
+    public static int getConnectionStatus(IGolem golem) {
         return connectionStatusMap.getOrDefault(golem, GolemBackpackSyncPacket.STATUS_NO_BACKPACK);
     }
 
     /**
      * 傀儡是否装备了背包且在 AE 网络范围内。
      */
-    public static boolean isInRange(ThaumcraftGolemEntity golem) {
+    public static boolean isInRange(IGolem golem) {
         return getConnectionStatus(golem) == GolemBackpackSyncPacket.STATUS_IN_RANGE;
     }
 
     /**
      * 傀儡是否装备了背包（无论是否在范围内）。
      */
-    public static boolean hasBackpack(ThaumcraftGolemEntity golem) {
+    public static boolean hasBackpack(IGolem golem) {
         return getConnectionStatus(golem) != GolemBackpackSyncPacket.STATUS_NO_BACKPACK;
     }
 
     /**
      * 获取傀儡的背包皮肤。
      */
-    public static BackpackSkins getSkin(ThaumcraftGolemEntity golem) {
+    public static BackpackSkins getSkin(IGolem golem) {
         return skinMap.getOrDefault(golem, BackpackSkins.Thaumium);
     }
 }

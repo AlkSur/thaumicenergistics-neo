@@ -1,6 +1,10 @@
 package thaumicenergistics.common.parts;
 
+import appeng.api.config.Settings;
+import appeng.api.config.YesNo;
 import appeng.api.crafting.IPatternDetails;
+import appeng.api.util.IConfigManagerBuilder;
+import appeng.core.definitions.AEItems;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IStackWatcher;
 import appeng.api.networking.crafting.ICraftingProvider;
@@ -123,6 +127,17 @@ public class EssentiaLevelEmitterPart extends AbstractLevelEmitterPart
         return config.getKey(0);
     }
 
+    // The crafting card's two modes ride on this setting (as AE2's storage level emitter).
+    @Override
+    protected void registerSettings(IConfigManagerBuilder builder) {
+        super.registerSettings(builder);
+        builder.registerSetting(Settings.CRAFT_VIA_REDSTONE, YesNo.NO);
+    }
+
+    private boolean hasCraftingCard() {
+        return isUpgradedWith(AEItems.CRAFTING_CARD);
+    }
+
     @Override
     protected final int getUpgradeSlots() {
         return 1;
@@ -133,14 +148,22 @@ public class EssentiaLevelEmitterPart extends AbstractLevelEmitterPart
         this.configureWatchers();
     }
 
+    /** With a crafting card the emitter follows crafting instead of the stored amount, as AE2's. */
     @Override
     protected boolean hasDirectOutput() {
-        return false; // 源质发信器不支持合成卡
+        return hasCraftingCard();
     }
 
+    /** On while a crafting job wants the configured essentia (any job, with no filter). */
     @Override
     protected boolean getDirectOutput() {
-        return false;
+        var grid = getMainNode().getGrid();
+        if (grid == null) {
+            return false;
+        }
+        var key = getConfiguredKey();
+        return key != null ? grid.getCraftingService().isRequesting(key)
+                : grid.getCraftingService().isRequestingAny();
     }
 
     @Override
@@ -158,8 +181,17 @@ public class EssentiaLevelEmitterPart extends AbstractLevelEmitterPart
         return true;
     }
 
+    /**
+     * "Craft via redstone": the essentia counts as craftable, and a job that needs it turns the emitter on, so a
+     * redstone-driven setup (a centrifuge line, a jar valve) makes it.
+     */
     @Override
     public Set<AEKey> getEmitableItems() {
+        var key = getConfiguredKey();
+        if (key != null && hasCraftingCard()
+                && getConfigManager().getSetting(Settings.CRAFT_VIA_REDSTONE) == YesNo.YES) {
+            return Set.of(key);
+        }
         return Set.of();
     }
 
@@ -181,6 +213,18 @@ public class EssentiaLevelEmitterPart extends AbstractLevelEmitterPart
         }
 
         ICraftingProvider.requestUpdate(getMainNode());
+
+        if (hasCraftingCard()) {
+            if (this.craftingWatcher != null) {
+                if (myStack == null) {
+                    this.craftingWatcher.setWatchAll(true);
+                } else {
+                    this.craftingWatcher.add(myStack);
+                }
+            }
+            updateState();
+            return;
+        }
 
         if (this.storageWatcher != null) {
             if (myStack == null) {
