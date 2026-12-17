@@ -191,12 +191,16 @@ public final class ThaumicEnergistics {
 
             // Packs can let more AE2-based devices take the essentia card through the item tag
             // thaumicenergistics:essentia_card_hosts; tags load later, so they are applied on every tag update.
+            // AE2 only ever adds, so each host is added once; a host taken out of the tag stays until a restart.
+            var knownHosts = java.util.concurrent.ConcurrentHashMap.<net.minecraft.world.item.Item>newKeySet();
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                     (net.neoforged.neoforge.event.TagsUpdatedEvent tags) -> {
                         var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
                                 id("essentia_card_hosts"));
                         for (var holder : BuiltInRegistries.ITEM.getTagOrEmpty(tag)) {
-                            Upgrades.add(ModItems.ESSENTIA_UPGRADE_CARD.get(), holder.value(), 1);
+                            if (knownHosts.add(holder.value())) {
+                                Upgrades.add(ModItems.ESSENTIA_UPGRADE_CARD.get(), holder.value(), 1);
+                            }
                         }
                     });
 
@@ -278,10 +282,8 @@ public final class ThaumicEnergistics {
     }
 
     private void registerKeyTypes(RegisterEvent event) {
-        LOG.info("registerKeyTypes fired, registryKey={}", event.getRegistryKey());
         if (event.getRegistryKey() == AEKeyType.REGISTRY_KEY) {
             AEKeyTypesInternal.register(AEssentiaKeyType.INSTANCE);
-            LOG.info("AEssentiaKeyType registered successfully!");
         }
     }
 

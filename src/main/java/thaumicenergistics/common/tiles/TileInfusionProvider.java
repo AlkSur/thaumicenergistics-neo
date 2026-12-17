@@ -65,7 +65,7 @@ public class TileInfusionProvider extends TileProviderBase implements IAspectSou
         if (extractEssentiaFromNetwork(tag, amount, true) < amount) return false;
         long extracted = extractEssentiaFromNetwork(tag, amount, false);
         if (extracted >= amount) {
-            doParticleFX(tag.getColor());
+            doParticleFX();
             return true;
         }
         if (extracted > 0) {
@@ -102,24 +102,11 @@ public class TileInfusionProvider extends TileProviderBase implements IAspectSou
         return (int) Math.min(getAspectAmountInNetwork(tag), Integer.MAX_VALUE);
     }
 
-    private void doParticleFX(int aspectColor) {
+    private void doParticleFX() {
         if (!(level instanceof ServerLevel serverLevel)) return;
-
-        float red = (aspectColor >> 16 & 0xFF) / 255.0F;
-        float green = (aspectColor >> 8 & 0xFF) / 255.0F;
-        float blue = (aspectColor & 0xFF) / 255.0F;
-
-        double x = worldPosition.getX() + 0.5;
-        double y = worldPosition.getY() + 0.5;
-        double z = worldPosition.getZ() + 0.5;
-
-        for (int i = 0; i < 5; i++) {
-            serverLevel.sendParticles(
-                    ThaumcraftParticles.BLOCK_RUNE.get(),
-                    x + level.random.nextFloat() * 0.6 - 0.3,
-                    y + level.random.nextFloat() * 0.4 - 0.1,
-                    z + level.random.nextFloat() * 0.6 - 0.3,
-                    1, 0, 0, 0, 0.05);
-        }
+        // One packet of five: the spread has the deviation of the old even spread over 0.6 x 0.4 x 0.6 blocks.
+        serverLevel.sendParticles(ThaumcraftParticles.BLOCK_RUNE.get(),
+                worldPosition.getX() + 0.5, worldPosition.getY() + 0.6, worldPosition.getZ() + 0.5,
+                5, 0.173, 0.115, 0.173, 0.05);
     }
 }

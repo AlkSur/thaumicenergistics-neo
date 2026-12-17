@@ -14,7 +14,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.IEssentiaTransport;
-import thaumicenergistics.api.storage.IAspectStack;
 import thaumicenergistics.init.ModBlockEntities;
 import thaumicenergistics.init.ModItems;
 
@@ -98,24 +97,9 @@ public class TileEssentiaProvider extends TileProviderBase implements IEssentiaT
         }
     }
 
-    /** getEssentiaList 短时缓存：TC 管道 suction 每 tick 调 getEssentiaType，避免每 tick 全量遍历。 */
-    private List<IAspectStack> cachedEssentiaList = List.of();
-    private int essentiaListCacheTimer = 0;
-    private static final int ESSENTIA_LIST_CACHE_TICKS = 20;
-
-    private List<IAspectStack> getCachedEssentiaList() {
-        if (essentiaListCacheTimer <= 0) {
-            essentiaListCacheTimer = ESSENTIA_LIST_CACHE_TICKS;
-            cachedEssentiaList = getEssentiaMonitor() ? essentiaGrid.getEssentiaList() : List.of();
-        }
-        return cachedEssentiaList;
-    }
-
     public void serverTick() {
         if (level == null || level.isClientSide()) return;
         if (!mainNode.isActive()) return;
-
-        if (essentiaListCacheTimer > 0) essentiaListCacheTimer--;
 
         // 周期校验无线接收器连接（约每 2 秒）
         if (++validateCounter >= 40) {
@@ -188,15 +172,8 @@ public class TileEssentiaProvider extends TileProviderBase implements IEssentiaT
         if (wanted != null && getAspectAmountInNetwork(wanted) > 0) {
             return wanted;
         }
-        // 邻居无特定需求时，返回网络中第一种有存量的源质（列表短时缓存，避免 TC 管道每 tick suction 全量遍历）
-        if (getEssentiaMonitor()) {
-            for (var stack : getCachedEssentiaList()) {
-                if (stack.amount() > 0) {
-                    return Aspect.getAspect(stack.aspectId().getPath());
-                }
-            }
-        }
-        return null;
+        // 邻居无特定需求时，返回网络中第一种有存量的源质
+        return thE_firstAvailable();
     }
 
     @Override
@@ -231,14 +208,10 @@ public class TileEssentiaProvider extends TileProviderBase implements IEssentiaT
 
     /** 网络中第一种有存量的源质（供接收器无特定需求时兜底）。 */
     public Aspect thE_firstAvailable() {
-        if (getEssentiaMonitor()) {
-            for (var stack : getCachedEssentiaList()) {
-                if (stack.amount() > 0) {
-                    return Aspect.getAspect(stack.aspectId().getPath());
-                }
-            }
-        }
-        return null;
+        var essentia = essentiaGrid();
+        if (essentia == null) return null;
+        var stored = essentia.getRecentEssentiaList();
+        return stored.isEmpty() ? null : Aspect.getAspect(stored.getFirst().aspectId().getPath());
     }
 
     @Override

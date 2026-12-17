@@ -25,6 +25,18 @@ public interface IEssentiaGrid extends IGridService {
     long getEssentiaAmount(ResourceLocation aspectId);
 
     /**
+     * How much of an aspect can be taken out right now, ignoring AE power. Unlike {@link #getEssentiaAmount} it
+     * leaves out essentia the network shows but may not extract, and it never walks the items in the network, so
+     * machines can ask every tick. A single storage cell may report at most {@link Integer#MAX_VALUE}.
+     *
+     * @param aspectId 源质 ID
+     * @return extractable amount, 0 when there is none
+     */
+    default long getExtractableAmount(ResourceLocation aspectId) {
+        return getEssentiaAmount(aspectId);
+    }
+
+    /**
      * 从网络提取源质。
      *
      * @param aspectId 源质 ID
@@ -45,4 +57,9 @@ public interface IEssentiaGrid extends IGridService {
     long injectEssentia(ResourceLocation aspectId, long amount, boolean simulate);
 
     List<IAspectStack> getEssentiaList();
+
+    /** {@link #getEssentiaList}, up to a second old and shared by every machine on the network; read-only. */
+    default List<IAspectStack> getRecentEssentiaList() {
+        return getEssentiaList();
+    }
 }

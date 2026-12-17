@@ -49,9 +49,6 @@ public class VisInterfacePart extends P2PTunnelPart<VisInterfacePart> implements
     /** 每次成功 vis 请求消耗的 AE 能量（AE 单位）。固定成本，与 RV3 一致。 */
     private static final double POWER_PER_REQUESTED_VIS = 4.0;
 
-    /** 抽取颜色在没有新抽取后保持点亮的时间（ms），超时清除。 */
-    private static final long TIME_TO_CLEAR = 500L;
-
     /** 懒 tick 周期：固定 30 tick（vis 传输为低频操作，无需实时轮询）。 */
     private static final int TICK_RATE = 30;
 
@@ -60,10 +57,6 @@ public class VisInterfacePart extends P2PTunnelPart<VisInterfacePart> implements
 
     private long uid = 0;
     private boolean isProvider = false;
-
-    /** 当前抽取中的要素颜色（用于动画眼睛）；0 = 空闲。 */
-    private int visDrainingColor = 0;
-    private long lastColorUpdate = 0;
 
     /** 为 provider 端注册到 VisNetHandler 的虚拟 vis 源。 */
     private VisProviderProxy visProviderProxy = null;
@@ -247,7 +240,6 @@ public class VisInterfacePart extends P2PTunnelPart<VisInterfacePart> implements
         int amountReceived = relay.consumeVis(aspect, centivis);
         if (amountReceived > 0) {
             energy.extractAEPower(POWER_PER_REQUESTED_VIS, Actionable.MODULATE, PowerMultiplier.CONFIG);
-            setDrainColor(aspect.color());
         }
         return amountReceived;
     }
@@ -296,23 +288,6 @@ public class VisInterfacePart extends P2PTunnelPart<VisInterfacePart> implements
         }
     }
 
-    private void setDrainColor(int color) {
-        if (color != 0) {
-            if (color == visDrainingColor) {
-                lastColorUpdate = System.currentTimeMillis();
-                return;
-            }
-            if ((System.currentTimeMillis() - lastColorUpdate) <= (TIME_TO_CLEAR / 2)) {
-                return;
-            }
-            lastColorUpdate = System.currentTimeMillis();
-        }
-        this.visDrainingColor = color;
-        if (getHost() != null) {
-            getHost().markForUpdate();
-        }
-    }
-
     @Override
     public TickingRequest getTickingRequest(IGridNode node) {
         return new TickingRequest(TICK_RATE, TICK_RATE, false);
@@ -325,9 +300,6 @@ public class VisInterfacePart extends P2PTunnelPart<VisInterfacePart> implements
             registerProvider();
         } else if (!provide) {
             removeProvider();
-        }
-        if (visDrainingColor != 0 && (System.currentTimeMillis() - lastColorUpdate) > TIME_TO_CLEAR) {
-            setDrainColor(0);
         }
         return TickRateModulation.SAME;
     }

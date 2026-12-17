@@ -11,9 +11,7 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import thaumcraft.api.registry.ThaumcraftEntityTypes;
 import thaumcraft.client.renderers.entity.ThaumcraftGolemRenderer;
 import thaumicenergistics.ThaumicEnergistics;
-import thaumicenergistics.client.render.RenderTileArcaneAssembler;
 import thaumicenergistics.client.render.RenderTileBrainOfProbability;
-import thaumicenergistics.client.render.RenderTileEVC;
 import thaumicenergistics.client.render.layer.GolemBackpackLayer;
 import thaumicenergistics.client.render.model.GolemBackpackModels;
 import thaumicenergistics.init.ModBlockEntities;
@@ -24,8 +22,6 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void registerBER(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModBlockEntities.ARCANE_ASSEMBLER.get(), RenderTileArcaneAssembler::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.ESSENTIA_VIBRATION_CHAMBER.get(), RenderTileEVC::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BRAIN_OF_PROBABILITY.get(), RenderTileBrainOfProbability::new);
     }
 

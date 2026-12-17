@@ -1,13 +1,17 @@
 package thaumicenergistics.common.crafting;
 
+import appeng.api.networking.IGrid;
+import appeng.api.networking.crafting.ICraftingLink;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.AspectList;
 
 /** 装配器当前订单拥有的材料、产物和执行阶段；沿用原存档键。 */
@@ -19,6 +23,19 @@ public final class ArcaneCraftJob {
     /** Crafts in this order: 1, or N when a Neo ECOAE crafting CPU pushed a parallel batch. */
     private int count = 1;
     private final List<ItemStack> outputs = new ArrayList<>();
+
+    private boolean running;
+    /** Ticks of work done. */
+    private int progress;
+    /** The AE2 crafting job this order belongs to, to stop when it is canceled; null for other callers. */
+    @Nullable private ICraftingLink link;
+    /** Saved id of that job: after a reload the link is looked up again. */
+    @Nullable private UUID linkId;
+
+    /** Whether the machine is busy, also while an old save's order waits for its recipe. */
+    public boolean running() { return running; }
+    public int progress() { return progress; }
+    public void advance(int ticks) { progress += ticks; }
 
     public AspectList aspects() { return aspects; }
     public ItemStack result() { return result; }
@@ -36,10 +53,43 @@ public final class ArcaneCraftJob {
     }
     public List<ItemStack> outputs() { return outputs; }
 
-    public void start(AspectList cost, ItemStack output, ItemStack[] actualInputs) {
-        start(cost, output, actualInputs, 1);
+    /** Takes an order of {@code crafts} crafts, pushed by the AE2 job behind {@code from} when there is one. */
+    public void begin(AspectList cost, ItemStack output, ItemStack[] actualInputs, int crafts,
+            @Nullable ICraftingLink from) {
+        start(cost, output, actualInputs, crafts);
+        running = true;
+        progress = 0;
+        link = from;
+        linkId = from == null ? null : from.getCraftingID();
     }
 
+    /** The order is over, delivered or given back. */
+    public void finish() {
+        clear();
+        running = false;
+        link = null;
+        linkId = null;
+    }
+
+    /**
+     * Whether the AE2 job this craft was pushed for has been canceled. Before this check a canceled order kept
+     * crafting (spending vis and power, its output landing in ME as surplus) or, short of vis, held its inputs and
+     * the machine forever. Checked only until the output exists: from then on the output simply goes to ME.
+     */
+    public boolean canceled(IGrid grid, long gameTime) {
+        if (linkId == null) return false;
+        if (link == null) {
+            // After a reload only the id is left: pick the CPU's link up again once AE2 has loaded the job. A job
+            // that is not there (its CPU in an unloaded chunk, or canceled while this machine was unloaded) is
+            // left alone, as before: refunding then could strand a job that is still running.
+            if (gameTime % 20 != 0) return false;
+            link = CraftJobLinks.find(grid, linkId);
+            if (link == null) return false;
+        }
+        return link.isCanceled();
+    }
+
+    /** Sets the recipe of the order only: an old save's running order gets it back this way. */
     public void start(AspectList cost, ItemStack output, ItemStack[] actualInputs, int crafts) {
         clear();
         count = Math.max(1, crafts);
@@ -57,9 +107,7 @@ public final class ArcaneCraftJob {
         produced = true;
     }
 
-    public void clearPreview() { inputs = emptyGrid(); }
-
-    public void clear() {
+    private void clear() {
         aspects = new AspectList();
         result = ItemStack.EMPTY;
         inputs = emptyGrid();
@@ -70,6 +118,10 @@ public final class ArcaneCraftJob {
 
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         clear();
+        running = tag.getBoolean("IsCrafting");
+        progress = tag.getInt("CraftTick");
+        link = null;
+        linkId = tag.hasUUID("CraftJob") ? tag.getUUID("CraftJob") : null;
         result = ItemStack.parseOptional(registries, tag.getCompound("CurrentCraftResult"));
         aspects.readFromNBT(tag.getCompound("CurrentCraftAspects"));
         var grid = tag.getCompound("PreviewGrid");
@@ -83,6 +135,9 @@ public final class ArcaneCraftJob {
     }
 
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putBoolean("IsCrafting", running);
+        tag.putInt("CraftTick", progress);
+        if (linkId != null) tag.putUUID("CraftJob", linkId);
         tag.putBoolean("ResultProduced", produced);
         tag.putInt("CraftCount", count);
         tag.remove("CurrentCraftResult");
@@ -90,12 +145,17 @@ public final class ArcaneCraftJob {
         var cost = new CompoundTag();
         aspects.writeToNBT(cost);
         tag.put("CurrentCraftAspects", cost);
-        var grid = new CompoundTag();
-        for (int i = 0; i < inputs.length; i++) if (!inputs[i].isEmpty()) grid.put("g" + i, inputs[i].save(registries));
-        tag.put("PreviewGrid", grid);
+        saveInputs(tag, registries);
         var pending = new ListTag();
         for (var output : outputs) if (!output.isEmpty()) pending.add(output.save(registries));
         tag.put("PendingCraftOutputs", pending);
+    }
+
+    /** One craft's inputs: part of the save, and what the client shows as the recipe preview. */
+    public void saveInputs(CompoundTag tag, HolderLookup.Provider registries) {
+        var grid = new CompoundTag();
+        for (int i = 0; i < inputs.length; i++) if (!inputs[i].isEmpty()) grid.put("g" + i, inputs[i].save(registries));
+        tag.put("PreviewGrid", grid);
     }
 
     /** Adds {@code total} of {@code stack} as stacks no larger than its max size (saved stacks must stay valid). */

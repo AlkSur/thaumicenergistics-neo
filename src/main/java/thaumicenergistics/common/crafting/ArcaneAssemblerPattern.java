@@ -5,64 +5,47 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.AspectList;
-import thaumcraft.api.crafting.IArcaneRecipe;
+import thaumcraft.api.aspects.IEssentiaContainerItem;
+import thaumicenergistics.ThaumicEnergistics;
+import thaumicenergistics.common.integration.tc.ArcaneCraftingPattern;
 
 public final class ArcaneAssemblerPattern implements IPatternDetails {
     private static final ResourceLocation PRIMORDIAL_PEARL_ID =
             ResourceLocation.fromNamespaceAndPath("thaumcraft", "primordial_pearl");
     private final AEItemKey definition;
-    private final IArcaneRecipe recipe;
     private final AspectList aspects;
     private final ItemStack resultStack;
+    private final List<GenericStack> outputs;
     private final IInput[] inputs;
     private final String research;
     /** 3×3 配方网格（知识核心存储的 9 格材料，GUI 配方预览用）。 */
     private final ItemStack[] grid;
 
-    public ArcaneAssemblerPattern(AEItemKey definition, IArcaneRecipe recipe,
-                                  AspectList aspects, ItemStack resultStack,
-                                  List<GenericStack> inputStacks) {
-        this(definition, recipe, aspects, resultStack, inputStacks, null, null, null);
-    }
-
-    public ArcaneAssemblerPattern(AEItemKey definition, IArcaneRecipe recipe,
-                                  AspectList aspects, ItemStack resultStack,
-                                  List<GenericStack> inputStacks, String research) {
-        this(definition, recipe, aspects, resultStack, inputStacks, research, null, null);
-    }
-
-    public ArcaneAssemblerPattern(AEItemKey definition, IArcaneRecipe recipe,
-                                  AspectList aspects, ItemStack resultStack,
-                                  List<GenericStack> inputStacks, String research, ItemStack[] grid) {
-        this(definition, recipe, aspects, resultStack, inputStacks, research, grid, null);
-    }
-
-    public ArcaneAssemblerPattern(AEItemKey definition, IArcaneRecipe recipe,
-                                  AspectList aspects, ItemStack resultStack,
-                                  List<GenericStack> inputStacks, String research, ItemStack[] grid,
-                                  List<GenericStack[]> inputAlternatives) {
+    private ArcaneAssemblerPattern(AEItemKey definition, AspectList aspects, ItemStack resultStack,
+                                   String research, ItemStack[] grid,
+                                   List<GenericStack[]> inputAlternatives) {
         this.definition = definition;
-        this.recipe = recipe;
         this.aspects = aspects;
         this.resultStack = resultStack;
+        this.outputs = List.of(new GenericStack(AEItemKey.of(resultStack), resultStack.getCount()));
         this.research = research;
         this.grid = grid;
-        this.inputs = new IInput[inputStacks.size()];
-        for (int i = 0; i < inputStacks.size(); i++) {
-            GenericStack stack = inputStacks.get(i);
-            // 通配变体组（tag 展开结果）；null/单元素退化为精确匹配（与旧行为一致）
-            GenericStack[] alts = (inputAlternatives != null && i < inputAlternatives.size()
-                    && inputAlternatives.get(i) != null)
-                    ? inputAlternatives.get(i)
-                    : new GenericStack[]{stack};
+        this.inputs = new IInput[inputAlternatives.size()];
+        for (int i = 0; i < inputAlternatives.size(); i++) {
+            // 通配变体组（tag 展开结果）；单元素即精确匹配
+            GenericStack[] alts = inputAlternatives.get(i);
             this.inputs[i] = new IInput() {
                 @Override
                 public GenericStack[] getPossibleInputs() {
@@ -109,7 +92,7 @@ public final class ArcaneAssemblerPattern implements IPatternDetails {
 
     @Override
     public List<GenericStack> getOutputs() {
-        return List.of(new GenericStack(AEItemKey.of(resultStack), resultStack.getCount()));
+        return outputs;
     }
 
     @Override
@@ -129,7 +112,6 @@ public final class ArcaneAssemblerPattern implements IPatternDetails {
         return definition != null ? definition.hashCode() : 0;
     }
 
-    public IArcaneRecipe getRecipe() { return recipe; }
     public AspectList getAspects() { return aspects; }
     public ItemStack getResultStack() { return resultStack; }
     /** 3×3 配方网格（可能为 null/短数组，GUI 预览用）。 */
@@ -138,6 +120,71 @@ public final class ArcaneAssemblerPattern implements IPatternDetails {
     /** 对应 TC 奥术配方的研究键；无研究要求/老数据时可能为 null。 */
     @Nullable
     public String getResearch() { return research; }
+
+    /** The AE2 pattern of a recipe stored in a knowledge core, or null when it has no output. */
+    @Nullable
+    public static ArcaneAssemblerPattern of(ArcaneCraftingPattern acp) {
+        ItemStack result = acp.getResult();
+        if (result == null || result.isEmpty()) return null;
+
+        AspectList aspects = acp.getAspects();
+        ItemStack[] ingredients = acp.getIngredients();
+
+        List<GenericStack[]> alternatives = new ArrayList<>();
+        if (ingredients != null) {
+            for (ItemStack ing : ingredients) {
+                if (ing == null || ing.isEmpty()) continue;
+                AEItemKey key = AEItemKey.of(ing);
+                if (key != null) {
+                    alternatives.add(expandTagAlternates(ing));
+                }
+            }
+        }
+
+        return new ArcaneAssemblerPattern(ArcanePatternDecoder.definition(acp), aspects, result,
+                acp.getResearch(), acp.getIngredients(), alternatives);
+    }
+
+    /**
+     * Keep the encoded stack as the primary input shown by the crafting planner.
+     * Explicit component patches are part of its identity and must never be
+     * replaced with bare items from a tag. Component-free tag recipes can still
+     * substitute other valid variants, after the originally selected item.
+     */
+    private static GenericStack[] expandTagAlternates(ItemStack ing) {
+        GenericStack encoded = new GenericStack(AEItemKey.of(ing), ing.getCount());
+        if (!ing.getComponentsPatch().isEmpty()) {
+            return new GenericStack[]{encoded};
+        }
+        for (TagKey<Item> tag : ing.getItemHolder().tags().toList()) {
+            if (!tag.location().getNamespace().equals(ThaumicEnergistics.MODID)) continue;
+            var named = BuiltInRegistries.ITEM.getTag(tag);
+            if (named.isEmpty()) continue;
+            List<GenericStack> alts = new ArrayList<>();
+            alts.add(encoded);
+            for (Holder<Item> holder : named.get()) {
+                ItemStack candidate = holder.value().getDefaultInstance();
+                // The generic wisp essence has no aspect without its component.
+                // Tag membership alone does not make it a usable alternative.
+                if (tag.location().getPath().equals("wisp_essences")
+                        && !hasWispAspect(candidate)) continue;
+                AEItemKey key = AEItemKey.of(candidate);
+                if (key != null && alts.stream().noneMatch(alt -> alt.what().equals(key))) {
+                    alts.add(new GenericStack(key, ing.getCount()));
+                }
+            }
+            if (alts.size() > 1) return alts.toArray(new GenericStack[0]);
+        }
+        return new GenericStack[]{encoded};
+    }
+
+    private static boolean hasWispAspect(ItemStack stack) {
+        if (!(stack.getItem() instanceof IEssentiaContainerItem container)) {
+            return false;
+        }
+        AspectList contents = container.getAspects(stack);
+        return contents != null && !contents.isEmpty();
+    }
 
     /** 在接收任务前校验 CPU 的真实材料；失败时保持所有输入不变。 */
     @Nullable

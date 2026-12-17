@@ -59,7 +59,9 @@ public record GolemBackpackSyncPacket(
     public void handleOnClient(IPayloadContext ctx) {
         // 在主线程上执行
         ctx.enqueueWork(() -> {
-            Entity entity = Minecraft.getInstance().level.getEntity(this.entityId);
+            var level = Minecraft.getInstance().level;
+            if (level == null) return; // left the world while the packet was queued
+            Entity entity = level.getEntity(this.entityId);
             if (entity instanceof IGolem golem) {
                 GolemBackpackClientData.update(golem, this.connectionStatus, this.skinOrdinal);
             }

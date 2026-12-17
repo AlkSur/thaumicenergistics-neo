@@ -1,13 +1,9 @@
 package thaumicenergistics.common.tiles;
 
 import appeng.api.config.Actionable;
-import appeng.api.networking.GridFlags;
-import appeng.api.networking.GridHelper;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IGridNodeListener;
-import appeng.api.networking.IInWorldGridNodeHost;
-import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.networking.storage.IStorageService;
@@ -19,13 +15,11 @@ import appeng.api.storage.MEStorage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -56,8 +50,8 @@ import thaumicenergistics.init.ModItems;
  * 概率规则参考 CE（GachaOdds/GachaTurn），网络持续耗能 50 AE/t，
  * 燃料 cognitio 从 ME 源质存储扣取（2/周期），产出经 ResearchApi.addToAspectPool 落入宿主认知要素池。
  */
-public class BrainOfProbabilityBlockEntity extends ThETileBase
-        implements IInWorldGridNodeHost, IActionHost, IGridTickable {
+public class BrainOfProbabilityBlockEntity extends NetworkMachineBlockEntity
+        implements IActionHost, IGridTickable {
 
     /** 转动按秒走，每秒醒一次。 */
     private static final int TICKS_PER_SECOND = 20;
@@ -81,22 +75,7 @@ public class BrainOfProbabilityBlockEntity extends ThETileBase
     public static final int MAX_DRAWS = ProbabilityBrainRules.MAX_DRAWS;
     public static final int MAX_POINTS_PER_DRAW = ProbabilityBrainRules.MAX_POINTS_PER_DRAW;
 
-    private final IManagedGridNode mainNode;
     private final IActionSource actionSource;
-
-    private final IGridNodeListener<BrainOfProbabilityBlockEntity> nodeListener = new IGridNodeListener<>() {
-        @Override
-        public void onSaveChanges(BrainOfProbabilityBlockEntity owner, IGridNode node) {
-            owner.setChanged();
-        }
-
-        @Override
-        public void onStateChanged(BrainOfProbabilityBlockEntity owner, IGridNode node, State state) {
-            if (state == State.POWER) {
-                owner.isActive = owner.mainNode.isActive();
-            }
-        }
-    };
 
     private ItemStack brain = ItemStack.EMPTY;
     private final ItemStack[] cards = new ItemStack[MAX_CARDS];
@@ -115,31 +94,18 @@ public class BrainOfProbabilityBlockEntity extends ThETileBase
     private final LinkedHashMap<String, Integer> lastPayout = new LinkedHashMap<>();
 
     public BrainOfProbabilityBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.BRAIN_OF_PROBABILITY.get(), pos, state);
+        super(ModBlockEntities.BRAIN_OF_PROBABILITY.get(), pos, state, "probability_brain",
+                ModItems.BRAIN_OF_PROBABILITY_ITEM.get());
         Arrays.fill(this.cards, ItemStack.EMPTY);
-        mainNode = GridHelper.createManagedNode(this, nodeListener)
-                .setVisualRepresentation(ModItems.BRAIN_OF_PROBABILITY_ITEM.get())
-                .setInWorldNode(true)
-                .setTagName("probability_brain")
-                .setFlags(GridFlags.REQUIRE_CHANNEL)
-                .setExposedOnSides(EnumSet.allOf(Direction.class))
-                .addService(IGridTickable.class, this);
+        mainNode.addService(IGridTickable.class, this);
         mainNode.setIdlePowerUsage(AE_PER_TICK);
         actionSource = IActionSource.ofMachine(this);
     }
 
+    /** The screen follows the machine's own second-long steps, not the network. */
     @Override
-    public void onLoad() {
-        super.onLoad();
-        if (level != null && !level.isClientSide()) {
-            mainNode.create(level, getBlockPos());
-        }
-    }
-
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        if (mainNode != null) mainNode.destroy();
+    protected void onNodeStateChanged(IGridNodeListener.State state) {
+        if (state == IGridNodeListener.State.POWER) isActive = mainNode.isActive();
     }
 
     @Override
@@ -148,12 +114,6 @@ public class BrainOfProbabilityBlockEntity extends ThETileBase
         if (level != null && !level.isClientSide) {
             dropContents();
         }
-    }
-
-    @Override
-    @Nullable
-    public IGridNode getGridNode(Direction dir) {
-        return mainNode.getNode();
     }
 
     @Override
@@ -582,7 +542,6 @@ public class BrainOfProbabilityBlockEntity extends ThETileBase
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        mainNode.loadFromNBT(tag);
 
         this.brain = ItemStack.parseOptional(registries, tag.getCompound("Brain"));
         ListTag savedCards = tag.getList("Cards", Tag.TAG_COMPOUND);
@@ -612,7 +571,6 @@ public class BrainOfProbabilityBlockEntity extends ThETileBase
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        mainNode.saveToNBT(tag);
         if (!brain.isEmpty()) {
             tag.put("Brain", brain.saveOptional(registries));
         }

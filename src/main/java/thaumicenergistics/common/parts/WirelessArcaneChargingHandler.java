@@ -37,14 +37,20 @@ public final class WirelessArcaneChargingHandler {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            replenishCarriedTerminal(player, slot);
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (inventory.getItem(slot).getItem() instanceof WirelessTerminalItem) replenishCarriedTerminal(player, slot);
+            else forget(player, slot);
         }
         // AE2 exposes this capability without a Curios runtime dependency; absent mods return null.
         var curios = player.getCapability(CuriosIntegration.ITEM_HANDLER);
         int curioSlots = curios == null ? 0 : curios.getSlots();
         for (int slot = 0; slot < curioSlots; slot++) {
-            replenishCarriedTerminal(player, -slot - 1, MenuLocators.forCurioSlot(slot));
+            if (curios.getStackInSlot(slot).getItem() instanceof WirelessTerminalItem) {
+                replenishCarriedTerminal(player, -slot - 1, MenuLocators.forCurioSlot(slot));
+            } else {
+                forget(player, -slot - 1);
+            }
         }
         var hosts = HOSTS.get(player.getUUID());
         if (hosts != null) {
@@ -53,25 +59,30 @@ public final class WirelessArcaneChargingHandler {
         }
     }
 
+    private static void forget(ServerPlayer player, int slot) {
+        if (HOSTS.isEmpty()) return;
+        var hosts = HOSTS.get(player.getUUID());
+        if (hosts != null) hosts.remove(slot);
+    }
+
     public static void replenishCarriedTerminal(ServerPlayer player, int slot) {
         replenishCarriedTerminal(player, slot, MenuLocators.forInventorySlot(slot));
     }
 
     private static void replenishCarriedTerminal(ServerPlayer player, int slot, ItemMenuHostLocator locator) {
         ItemStack stack = locator.locateItem(player);
-        var hosts = HOSTS.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>());
         var openHost = player.containerMenu instanceof AEBaseMenu menu
                 && menu.getTarget() instanceof WirelessTerminalMenuHost<?> terminal
                 && terminal.getItemStack() == stack ? terminal : null;
 
         if (!(stack.getItem() instanceof WirelessTerminalItem item)
                 || !item.getUpgrades(stack).isInstalled(ModItems.VIS_CONNECTOR_CARD.get())) {
-            hosts.remove(slot);
+            forget(player, slot);
             return;
         }
         // Use the live wand inventory while the arcane menu is open; never overwrite it with a saved copy.
         if (openHost instanceof IArcaneTerminalInventoryHost arcane) {
-            hosts.remove(slot);
+            forget(player, slot);
             if (openHost.getLinkStatus().connected() && WirelessArcaneVis.replenish(arcane)) {
                 player.getInventory().setChanged();
             }
@@ -79,9 +90,10 @@ public final class WirelessArcaneChargingHandler {
         }
         var wands = stack.getOrDefault(ModComponents.WAND_INV.get(), ItemContainerContents.EMPTY);
         if (wands.getSlots() == 0 || !ArcaneVisReplenish.needsCharge(wands.getStackInSlot(0))) {
-            hosts.remove(slot);
+            forget(player, slot);
             return;
         }
+        var hosts = HOSTS.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>());
         var cached = hosts.get(slot);
         WirelessTerminalMenuHost<?> host;
         if (cached != null && cached.player() == player && cached.stack() == stack

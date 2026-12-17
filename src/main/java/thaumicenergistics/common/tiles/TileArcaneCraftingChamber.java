@@ -43,7 +43,10 @@ public class TileArcaneCraftingChamber extends TileArcaneAssembler {
             @Override
             public ItemStack removeItem(int slot, int amount) {
                 ItemStack taken = super.removeItem(slot, amount);
-                if (!taken.isEmpty() && !loadingCores) onKnowledgeCoresChanged();
+                if (!taken.isEmpty() && !loadingCores) {
+                    TileArcaneCraftingChamber.this.setChanged();
+                    onKnowledgeCoresChanged();
+                }
                 return taken;
             }
 

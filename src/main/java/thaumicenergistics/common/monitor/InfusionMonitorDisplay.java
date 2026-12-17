@@ -18,10 +18,13 @@ public final class InfusionMonitorDisplay {
     private static final String BUBBLE_TAG = "thaumicenergistics:monitor_bubble";
     private static final int BUBBLE_BG_COLOR = 0xB0333333;
     private static final int BUBBLE_LINE_WIDTH = 320;
+    private static final int LEFTOVER_SEARCH_INTERVAL = 40;
     private final Supplier<Level> levelSupplier;
     private final BlockPos position;
     private Display.TextDisplay bubble;
     private Component lastText;
+    /** Hidden: ticks until the next look for a bubble an earlier run of the world left behind. */
+    private int nextSearch;
 
     public InfusionMonitorDisplay(Supplier<Level> levelSupplier, BlockPos position) {
         this.levelSupplier = levelSupplier;
@@ -31,7 +34,15 @@ public final class InfusionMonitorDisplay {
     public void update(boolean visible, Component text) {
         var level = levelSupplier.get();
         if (level == null || level.isClientSide()) return;
-        if (!visible) { discard(); return; }
+        if (!visible) {
+            // The old bubble may load after this block, so look again now and then.
+            if (bubble != null || --nextSearch < 0) {
+                discard();
+                nextSearch = LEFTOVER_SEARCH_INTERVAL;
+            }
+            return;
+        }
+        nextSearch = 0;
         ensureBubble(level, text);
         if (bubble != null && !text.equals(lastText)) {
             applyBubbleNbt(level, text);
