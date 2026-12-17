@@ -130,4 +130,52 @@ public final class P6Checks {
             helper.succeed();
         });
     }
+
+    /** The job a pattern belongs to survives a restart, so a failure after it still frees the crafting CPU. */
+    @GameTest(template = "altar", timeoutTicks = 200)
+    public static void driverCancelsFailedJobsAfterARestart(GameTestHelper helper) {
+        var altar = P5Checks.buildAltar(helper, true);
+        var cpuPos = altar.driver().getBlockPos().above();
+        helper.getLevel().setBlock(cpuPos,
+                appeng.core.definitions.AEBlocks.CRAFTING_STORAGE_1K.block().defaultBlockState(), 3);
+        var pattern = PatternDetailsHelper.decodePattern(PatternDetailsHelper.encodeProcessingPattern(
+                java.util.List.of(new GenericStack(AEItemKey.of(Items.STICK), 1),
+                        new GenericStack(AEItemKey.of(Items.DIRT), 1)),
+                java.util.List.of(new GenericStack(AEItemKey.of(Items.DIAMOND), 1))), helper.getLevel());
+        helper.runAfterDelay(40, () -> {
+            var crafting = altar.driver().getMainNode().getGrid().getCraftingService();
+            helper.assertTrue(crafting.getCpus().size() == 1, "One CPU, got " + crafting.getCpus().size());
+            var plan = new appeng.crafting.CraftingPlan(new GenericStack(AEItemKey.of(Items.DIAMOND), 1), 1, false,
+                    false, new KeyCounter(), new KeyCounter(), new KeyCounter(), java.util.Map.of(pattern, 1L));
+            var result = crafting.submitJob(plan, null, null, false,
+                    appeng.api.networking.security.IActionSource.empty());
+            helper.assertTrue(result.successful() && crafting.getCpus().iterator().next().isBusy(),
+                    "The job runs, error " + result.errorCode());
+            // AE2 hands a player's order no link; a pattern push sees the CPU's own, as MixinCraftingCpuLogic does.
+            var cpu = (appeng.me.cluster.implementations.CraftingCPUCluster) crafting.getCpus().iterator().next();
+            CraftJobContext.enter(cpu.craftingLogic.getLastLink());
+            try {
+                helper.assertTrue(P5Checks.push(altar, Items.STICK) == 1, "Center taken");
+                helper.assertTrue(P5Checks.push(altar, Items.DIRT) == 1, "Component taken");
+            } finally {
+                CraftJobContext.exit();
+            }
+            var registries = helper.getLevel().registryAccess();
+            // A new block entity from the saved data, as after a restart: the link object is gone.
+            var level = helper.getLevel();
+            var driverPos = altar.driver().getBlockPos();
+            var saved = altar.driver().saveWithFullMetadata(registries);
+            level.removeBlockEntity(driverPos);
+            level.setBlockEntity(net.minecraft.world.level.block.entity.BlockEntity.loadStatic(driverPos,
+                    level.getBlockState(driverPos), saved, registries));
+        });
+        helper.runAfterDelay(45, () -> helper.succeedWhen(() -> {
+            var driver = (thaumicenergistics.common.tiles.TileInfusionDriver) helper.getLevel()
+                    .getBlockEntity(altar.driver().getBlockPos());
+            helper.assertTrue(driver != altar.driver() && "no_recipe".equals(driver.status()),
+                    "Status " + driver.status());
+            helper.assertFalse(driver.getMainNode().getGrid().getCraftingService().getCpus().iterator().next()
+                    .isBusy(), "The CPU still waits for the failed infusion");
+        }));
+    }
 }

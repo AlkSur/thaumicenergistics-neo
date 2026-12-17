@@ -407,12 +407,8 @@ public class TileArcaneAssembler extends ThETileBase
             // After a reload only the id is left: pick the CPU's link up again once AE2 has loaded the job. A job
             // that is not there (its CPU in an unloaded chunk, or canceled while this machine was unloaded) is
             // left alone, as before: refunding then could strand a job that is still running.
-            if (!(grid.getCraftingService() instanceof thaumicenergistics.mixins.ae2.crafting.AccessorCraftingService links)) {
-                return false;
-            }
-            var nexus = links.thaumicenergistics$craftingLinks().get(craftJobId);
-            if (nexus == null) return false;
-            craftLink = ((thaumicenergistics.mixins.ae2.crafting.AccessorCraftingLinkNexus) nexus).thaumicenergistics$cpuLink();
+            if (level == null || level.getGameTime() % 20 != 0) return false;
+            craftLink = thaumicenergistics.common.crafting.CraftJobLinks.find(grid, craftJobId);
             if (craftLink == null) return false;
         }
         return craftLink.isCanceled();
