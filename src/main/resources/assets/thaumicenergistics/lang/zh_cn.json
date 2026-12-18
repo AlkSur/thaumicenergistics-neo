@@ -517,5 +517,12 @@
   "thaumicenergistics.infusion_driver.status.few_pedestals": "空基座不够放下最近的样板，样板留在供应器里",
   "thaumicenergistics.infusion_driver.status.stalled_essentia": "正在注魔，等待网络供应源质",
   "thaumicenergistics.infusion_driver.status.stalled_experience": "正在注魔，需要附近有带经验的玩家",
-  "thaumicenergistics.infusion_driver.status.stalled_ingredient": "正在注魔，基座上缺少一件材料"
+  "thaumicenergistics.infusion_driver.status.stalled_ingredient": "正在注魔，基座上缺少一件材料",
+  "config.jade.plugin_thaumicenergistics.assembler": "奥术装配器信息",
+  "config.jade.plugin_thaumicenergistics.infusion_monitor": "韵魔观测器信息",
+  "config.jade.plugin_thaumicenergistics.infusion_driver": "注魔驱动器信息",
+  "config.jade.plugin_thaumicenergistics.brain_of_probability": "概率之脑信息",
+  "config.jade.plugin_thaumicenergistics.provider_network": "供应器网络信息",
+  "config.jade.plugin_thaumicenergistics.vibration_chamber": "源质谐振仓信息",
+  "config.jade.plugin_thaumicenergistics.receiver": "接收器信息"
 }
