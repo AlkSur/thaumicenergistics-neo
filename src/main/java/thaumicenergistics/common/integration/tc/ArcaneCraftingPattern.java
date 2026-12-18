@@ -2,8 +2,6 @@ package thaumicenergistics.common.integration.tc;
 
 import java.util.List;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -21,9 +19,7 @@ public class ArcaneCraftingPattern {
     private static final String NBTKEY_RESEARCH = "research";
     private static final int GRID_SIZE = 9;
 
-    /** 全局 RegistryAccess，用于 NBT 读写 */
-    private static final HolderLookup.Provider REGISTRY_ACCESS =
-            RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    private static final HolderLookup.Provider REGISTRY_ACCESS = GameRegistries.INSTANCE;
 
     protected AspectList aspects;
     protected ItemStack[] ingredients = new ItemStack[GRID_SIZE];
@@ -31,6 +27,8 @@ public class ArcaneCraftingPattern {
     protected boolean isValid;
     /** 对应 TC 奥术配方的研究键（用于使用端按玩家校验解锁）。可为空（老数据/无研究配方）。 */
     protected String research;
+    /** {@link #writeToNBT} of this pattern, made on first use. */
+    @Nullable private volatile CompoundTag definition;
 
     public ArcaneCraftingPattern(AspectList aspects, ItemStack result, ItemStack[] ingredients) {
         this(aspects, result, ingredients, null);
@@ -103,6 +101,7 @@ public class ArcaneCraftingPattern {
     public void readFromNBT(CompoundTag data) {
         if (data == null) return;
 
+        this.definition = null;
         this.ingredients = new ItemStack[GRID_SIZE];
         this.isValid = true;
 
@@ -144,6 +143,34 @@ public class ArcaneCraftingPattern {
             }
         } else {
             this.isValid = false;
+        }
+    }
+
+    /** The complete pattern as saved data. Shared: read it, never change it. */
+    public CompoundTag definition() {
+        var known = definition;
+        if (known == null) {
+            known = writeToNBT(new CompoundTag());
+            definition = known;
+        }
+        return known;
+    }
+
+    /** The output of a saved record for display, or empty when it cannot be read. */
+    public static ItemStack readOutput(CompoundTag record) {
+        return readForDisplay(record, NBTKEY_RESULT);
+    }
+
+    /** One ingredient of a saved record for display, or empty when there is none or it cannot be read. */
+    public static ItemStack readInput(CompoundTag record, int slot) {
+        return readForDisplay(record, NBTKEY_INGREDIENT_NUM + slot);
+    }
+
+    private static ItemStack readForDisplay(CompoundTag record, String key) {
+        try {
+            return ItemStack.parseOptional(REGISTRY_ACCESS, record.getCompound(key));
+        } catch (RuntimeException invalid) {
+            return ItemStack.EMPTY;
         }
     }
 

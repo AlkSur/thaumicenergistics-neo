@@ -4,7 +4,12 @@ import java.util.OptionalLong;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** 定义 ThaumicEnergistics 可交互的物品与方块实体。自 1.7.10 移植。 */
+/**
+ * 定义 ThaumicEnergistics 可交互的物品与方块实体。自 1.7.10 移植。
+ *
+ * @deprecated Nothing in this mod calls it. Kept for addons that compile against it.
+ */
+@Deprecated
 public interface IThETransportPermissions {
     /** 注册一个方块实体类，支持抽取与注入。 */
     <T extends BlockEntity> boolean addTileToBoth(Class<T> tileClass, int capacity);

@@ -96,6 +96,9 @@ public final class PatternResearchHelper {
     private static boolean layoutMatches(thaumcraft.api.crafting.InfusionRecipe recipe, java.util.List<ItemStack> items) {
         for (int center = 0; center < items.size(); center++) {
             ItemStack central = items.get(center);
+            if (center > 0 && ItemStack.isSameItemSameComponents(central, items.get(center - 1))) {
+                continue; // the same item again, next to its twin: already tried as the center
+            }
             try {
                 if (!thaumcraft.api.crafting.InfusionRecipe.matchesIngredient(central, recipe.centralIngredient())) {
                     continue;

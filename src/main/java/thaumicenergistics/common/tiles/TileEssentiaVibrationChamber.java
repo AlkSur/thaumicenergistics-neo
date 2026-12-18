@@ -1,19 +1,13 @@
 package thaumicenergistics.common.tiles;
 
 import appeng.api.config.Actionable;
-import appeng.api.networking.GridFlags;
-import appeng.api.networking.GridHelper;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IGridNodeListener;
-import appeng.api.networking.IInWorldGridNodeHost;
-import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.energy.IEnergyService;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
-import appeng.api.util.AECableType;
-import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -31,7 +25,7 @@ import thaumicenergistics.common.integration.tc.TCReflection;
 import thaumicenergistics.init.ModBlockEntities;
 import thaumicenergistics.init.ModItems;
 
-public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorldGridNodeHost, IGridTickable, IEssentiaTransport {
+public class TileEssentiaVibrationChamber extends NetworkMachineBlockEntity implements IGridTickable, IEssentiaTransport {
 
     private static final int MAX_ESSENTIA = 64;
     private static final int IDLE_POWER = 1;
@@ -41,15 +35,6 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
     // 懒 tick 周期：燃烧中 10 tick、空闲 40 tick（能量生产无需实时响应，低频即可）
     private static final int TICK_RATE_BURNING = 10;
     private static final int TICK_RATE_IDLE = 40;
-
-    protected final IManagedGridNode mainNode;
-    private final IGridNodeListener<TileEssentiaVibrationChamber> nodeListener = new IGridNodeListener<>() {
-        @Override public void onSaveChanges(TileEssentiaVibrationChamber owner, IGridNode node) { owner.setChanged(); }
-        @Override public void onStateChanged(TileEssentiaVibrationChamber owner, IGridNode node, State state) {
-            if (state == State.POWER) owner.isActive = owner.mainNode.isActive();
-            owner.markForUpdate();
-        }
-    };
 
     private Direction attachmentSide = Direction.NORTH;
     private int burnTicksRemaining;
@@ -68,34 +53,16 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
     private double storedEnergy;
 
     public TileEssentiaVibrationChamber(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.ESSENTIA_VIBRATION_CHAMBER.get(), pos, state);
-        mainNode = GridHelper.createManagedNode(this, nodeListener)
-                .setVisualRepresentation(ModItems.ESSENTIA_VIBRATION_CHAMBER_ITEM.get())
-                .setInWorldNode(true)
-                .setTagName("proxy")
-                .setFlags(GridFlags.REQUIRE_CHANNEL)
-                .setExposedOnSides(EnumSet.allOf(Direction.class))
-                .addService(IGridTickable.class, this);
+        super(ModBlockEntities.ESSENTIA_VIBRATION_CHAMBER.get(), pos, state, "proxy",
+                ModItems.ESSENTIA_VIBRATION_CHAMBER_ITEM.get());
+        mainNode.addService(IGridTickable.class, this);
     }
 
     @Override
-    public void onLoad() {
-        super.onLoad();
-        if (level != null && !level.isClientSide()) {
-            mainNode.create(level, getBlockPos());
-            updateWorkingState();
-        }
+    protected void onNodeStateChanged(IGridNodeListener.State state) {
+        if (state == IGridNodeListener.State.POWER) isActive = mainNode.isActive();
+        markForUpdate();
     }
-
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
-        if (mainNode != null) mainNode.destroy();
-    }
-
-    @Override @Nullable
-    public IGridNode getGridNode(Direction dir) { return mainNode.getNode(); }
-    public AECableType getCableConnectionType(Direction dir) { return AECableType.SMART; }
 
     @Override
     public TickingRequest getTickingRequest(IGridNode node) {
@@ -108,7 +75,7 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
         try {
             return tickGeneration(node, ticksSinceLast);
         } finally {
-            updateWorkingState();
+            updateAppearance();
         }
     }
 
@@ -133,7 +100,7 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
         if (storedEssentia() < MAX_ESSENTIA) {
             takeEssentiaFromNeighbors();
             if (storedEssentia() < MAX_ESSENTIA) {
-                pullEssentiaFromNetwork();
+                pullEssentiaFromNetwork(grid);
             }
         }
 
@@ -202,24 +169,12 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
         }
     }
 
-    private IEssentiaGrid essentiaGrid;
-
-    private boolean getEssentiaMonitor() {
-        IGridNode node = mainNode.getNode();
-        if (node == null) return false;
-        IGrid grid = node.getGrid();
-        if (grid == null) return false;
-        essentiaGrid = grid.getService(IEssentiaGrid.class);
-        return essentiaGrid != null;
-    }
-
-    private void pullEssentiaFromNetwork() {
-        if (!getEssentiaMonitor()) return;
-        if (MAX_ESSENTIA - storedEssentia() <= 0) return;
+    private void pullEssentiaFromNetwork(IGrid grid) {
+        IEssentiaGrid essentia = grid.getService(IEssentiaGrid.class);
         for (Aspect aspect : NETWORK_FUEL) {
             ResourceLocation id = TCReflection.getAspectId(aspect);
-            if (id == null || essentiaGrid.getEssentiaAmount(id) <= 0) continue;
-            long extracted = essentiaGrid.extractEssentia(id, 1, false);
+            if (id == null || essentia.getExtractableAmount(id) <= 0) continue;
+            long extracted = essentia.extractEssentia(id, 1, false);
             if (extracted > 0) {
                 addFuel(aspect, (int) extracted);
                 return;
@@ -351,15 +306,8 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
     public double getMaxOutputPerTick() { return thaumicenergistics.config.ThEConfig.chamberMaxOutput(); }
     public float getEnergyFillProgress() { return (float)(storedEnergy / thaumicenergistics.config.ThEConfig.chamberBuffer()); }
 
-    public void markForUpdate() {
-        if (level != null) {
-            updateWorkingState();
-            setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
-    }
-
-    private void updateWorkingState() {
+    @Override
+    protected void updateAppearance() {
         if (level == null || level.isClientSide() || isRemoved() || !level.hasChunkAt(worldPosition)) return;
         var state = getBlockState();
         boolean working = mainNode.getGrid() != null && burnTicksRemaining > 0
@@ -375,7 +323,6 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider reg) {
         super.loadAdditional(tag, reg);
         if (tag.contains("AttachSide")) attachmentSide = Direction.from3DDataValue(tag.getInt("AttachSide"));
-        mainNode.loadFromNBT(tag);
         mainNode.setIdlePowerUsage(IDLE_POWER);
         burnTicksRemaining = Math.max(0, Math.min(thaumicenergistics.config.ThEConfig.chamberBurnTicks(), tag.getInt("BurnTicks")));
         totalBurnTicks = Math.max(0, Math.min(thaumicenergistics.config.ThEConfig.chamberBurnTicks(), tag.getInt("TotalBurnTicks")));
@@ -407,7 +354,6 @@ public class TileEssentiaVibrationChamber extends ThETileBase implements IInWorl
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
         super.saveAdditional(tag, reg);
         tag.putInt("AttachSide", attachmentSide.get3DDataValue());
-        mainNode.saveToNBT(tag);
         tag.putInt("BurnTicks", burnTicksRemaining);
         tag.putInt("TotalBurnTicks", totalBurnTicks);
         tag.putDouble("AEPerTick", aePerTick);

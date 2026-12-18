@@ -1,16 +1,7 @@
 package thaumicenergistics.common.tiles;
 
-import appeng.api.networking.GridFlags;
-import appeng.api.networking.GridHelper;
-import appeng.api.networking.IGridNode;
-import appeng.api.networking.IGridNodeListener;
-import appeng.api.networking.IInWorldGridNodeHost;
-import appeng.api.networking.IManagedGridNode;
-import appeng.api.util.AECableType;
-import java.util.EnumSet;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.crafting.IInfusionMatrix;
 import thaumicenergistics.common.monitor.InfusionMonitorDisplay;
 import thaumicenergistics.common.monitor.InfusionMonitorText;
@@ -50,7 +42,7 @@ import static thaumicenergistics.common.monitor.InfusionMonitorText.tierWord;
  *   <li>连网（无手册）→ off + Jade 显示</li>
  * </ol>
  */
-public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNodeHost {
+public class TileInfusionMonitor extends NetworkMachineBlockEntity {
 
     /** 手册槽位。 */
     public static final int BOOK_SLOT = 0;
@@ -60,7 +52,6 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
     /** 风险重算限频（tick）：computeRisk 内部也要扫上千次 getBlockEntity（配方估算/源质汇总），控制 mspt。 */
     private static final int RISK_INTERVAL = 40;
 
-    protected final IManagedGridNode mainNode;
     private final SimpleContainer inventory = new SimpleContainer(1) {
         @Override
         public void setChanged() {
@@ -84,64 +75,36 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
     private boolean unloading = false;
 
     private RiskData cachedRisk = RiskData.NONE;
+    /** The bubble's text and the readings it was made from. */
+    @Nullable private RiskData bubbleRisk;
+    private Component bubbleText = Component.empty();
     private final InfusionMonitorDisplay display = new InfusionMonitorDisplay(this::getLevel, worldPosition);
 
-    private final IGridNodeListener<TileInfusionMonitor> nodeListener = new IGridNodeListener<>() {
-        @Override
-        public void onSaveChanges(TileInfusionMonitor owner, IGridNode node) {
-            owner.setChanged();
-        }
-
-        @Override
-        public void onStateChanged(TileInfusionMonitor owner, IGridNode node, State state) {
-            if (state == State.POWER) {
-                owner.updateNetworkState();
-            }
-            owner.markForUpdate();
-        }
-    };
-
     public TileInfusionMonitor(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.INFUSION_MONITOR.get(), pos, state);
-        this.mainNode = GridHelper.createManagedNode(this, nodeListener)
-                .setVisualRepresentation(ModItems.INFUSION_MONITOR_ITEM.get())
-                .setInWorldNode(true)
-                .setTagName("proxy")
-                .setFlags(GridFlags.REQUIRE_CHANNEL)
-                .setExposedOnSides(EnumSet.allOf(Direction.class));
+        super(ModBlockEntities.INFUSION_MONITOR.get(), pos, state, "proxy", ModItems.INFUSION_MONITOR_ITEM.get());
         this.mainNode.setIdlePowerUsage(40.0);
     }
 
     @Override
     public void onLoad() {
-        super.onLoad();
         unloading = false;
-        if (level != null && !level.isClientSide()) {
-            mainNode.create(level, getBlockPos());
-        }
+        super.onLoad();
         updateBookState();
-        updateNetworkState();
     }
 
     @Override
     public void setRemoved() {
         unloading = true; // 先置标志再销毁网格节点：节点销毁回调会触发 updateNetworkState
-        super.setRemoved();
         if (level != null && !level.isClientSide()) {
             display.discard();
         }
-        if (mainNode != null) {
-            mainNode.destroy();
-        }
+        super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
         unloading = true; // 同上：卸载期间禁止改方块状态，否则 chunk 被重新标记脏 → 保存循环
         super.onChunkUnloaded();
-        if (mainNode != null) {
-            mainNode.destroy();
-        }
     }
 
     @Override
@@ -180,7 +143,7 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
             be.scanCounter = 0;
             be.scanMatrix();
         }
-        be.updateNetworkState();
+        be.updateAppearance();
         be.updateBubble();
     }
 
@@ -260,7 +223,8 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
         }
     }
 
-    private void updateNetworkState() {
+    @Override
+    protected void updateAppearance() {
         if (level == null || level.isClientSide() || unloading || isRemoved()) return;
         boolean net = mainNode.isActive();
         BlockState st = getBlockState();
@@ -296,7 +260,11 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
         boolean shouldShow = getBlockState().getValue(ModBlocks.BOOK)
                 && getBlockState().getValue(ModBlocks.NETWORK)
                 && cachedRisk.found();
-        display.update(shouldShow, shouldShow ? InfusionMonitorText.bubble(cachedRisk) : Component.empty());
+        if (shouldShow && !cachedRisk.equals(bubbleRisk)) {
+            bubbleRisk = cachedRisk;
+            bubbleText = InfusionMonitorText.bubble(cachedRisk);
+        }
+        display.update(shouldShow, shouldShow ? bubbleText : Component.empty());
     }
 
     /** 放入魔导手册（方块右键拦截后调用，防止书自身 use 打开界面）。 */
@@ -382,27 +350,11 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
         return mainNode.isActive();
     }
 
-    /** 网格节点是否有能量。Jade 状态细分（在线/无频道/离线）用。 */
-    public boolean isNodePowered() {
-        return mainNode.isPowered();
-    }
-
     @Override
-    public IGridNode getGridNode(Direction dir) {
-        return mainNode.getNode();
-    }
-
-    public AECableType getCableConnectionType(Direction dir) {
-        return AECableType.SMART;
-    }
-
     public void markForUpdate() {
-        // 卸载/移除中跳过：sendBlockUpdated / blockEntityChanged 会把区块重新标记脏，停服保存时形成死循环
-        if (level == null || unloading || isRemoved()) return;
-        setChanged();
-        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        // blockEntityChanged → 触发 getUpdateTag 同步到客户端（悬浮弹窗数据依赖）
-        level.blockEntityChanged(worldPosition);
+        // 卸载/移除中跳过：会把区块重新标记脏，停服保存时形成死循环
+        if (unloading || isRemoved()) return;
+        super.markForUpdate();
     }
 
     @Override
@@ -456,7 +408,6 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
         if (tag.contains("MatrixPos")) {
             matrixPos = BlockPos.of(tag.getLong("MatrixPos"));
         }
-        mainNode.loadFromNBT(tag);
     }
 
     @Override
@@ -468,7 +419,6 @@ public class TileInfusionMonitor extends ThETileBase implements IInWorldGridNode
         if (matrixPos != null) {
             tag.putLong("MatrixPos", matrixPos.asLong());
         }
-        mainNode.saveToNBT(tag);
     }
 
     /** 注魔风险缓存数据（Jade 用）。 */

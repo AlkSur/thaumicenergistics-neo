@@ -11,7 +11,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import thaumicenergistics.common.integration.tc.ArcaneCraftingPattern;
-import thaumicenergistics.common.tiles.TileArcaneAssembler;
 import thaumicenergistics.init.ModItems;
 
 /** CPU 持久化使用完整样板定义，不能用产物物品代替不同配方的身份。 */
@@ -21,16 +20,17 @@ public final class ArcanePatternDecoder implements IPatternDetailsDecoder {
     public static AEItemKey definition(ArcaneCraftingPattern pattern) {
         var stack = new ItemStack(ModItems.KNOWLEDGE_CORE.get());
         var data = new CompoundTag();
-        data.put(PATTERN, pattern.writeToNBT(new CompoundTag()));
+        data.put(PATTERN, pattern.definition());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
         return AEItemKey.of(stack);
     }
 
     @Override
+    @SuppressWarnings("deprecation") // looks at the data without copying it
     public boolean isEncodedPattern(ItemStack stack) {
         var data = stack.get(DataComponents.CUSTOM_DATA);
         return stack.is(ModItems.KNOWLEDGE_CORE.get()) && data != null
-                && data.copyTag().contains(PATTERN, Tag.TAG_COMPOUND);
+                && data.getUnsafe().contains(PATTERN, Tag.TAG_COMPOUND);
     }
 
     @Override
@@ -44,7 +44,7 @@ public final class ArcanePatternDecoder implements IPatternDetailsDecoder {
         try {
             var data = stack.get(DataComponents.CUSTOM_DATA).copyTag();
             var pattern = new ArcaneCraftingPattern(data.getCompound(PATTERN));
-            return pattern.isPatternValid() ? TileArcaneAssembler.buildArcanePattern(pattern) : null;
+            return pattern.isPatternValid() ? ArcaneAssemblerPattern.of(pattern) : null;
         } catch (Exception e) {
             // 损坏样板隔离：解析失败只禁用该样板配方，不清槽位、不改原始 NBT。
             return null;

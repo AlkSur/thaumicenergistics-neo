@@ -18,7 +18,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import thaumcraft.api.golems.IGolem;
 import thaumcraft.common.items.GolemBellItem;
 import thaumicenergistics.ThaumicEnergistics;
@@ -47,9 +46,6 @@ public final class GolemBackpackHandler {
     private static final String STACK_KEY_SKIN = "Skin";
     /** 子树内键：Facade 物品 */
     private static final String STACK_KEY_FACADE = "Facade";
-    /** 无背包状态已同步标记（persistentData，防每 tick 重复发包） */
-    private static final String NBT_KEY_NO_BACKPACK_SYNCED = "ThEWifiNoBackpackSynced";
-
     /**
      * 傀儡 UUID → 解码后的 home 位置缓存，避免每 tick 重复 GlobalPos.CODEC.parse NBT 解码。
      * 使用 WeakHashMap：golem 实体被 GC 后键自动回收，无泄漏；set/clear 时同步失效。
@@ -184,13 +180,9 @@ public final class GolemBackpackHandler {
         clearBackpackLink(golem);
         clearBackpackSkin(golem);
         clearFacadeItem(golem);
-        golem.asMob().getPersistentData().putBoolean(NBT_KEY_NO_BACKPACK_SYNCED, true);
+        GolemBackpackTickHandler.forget(golem);
         golem.asMob().level().playSound(null, golem.asMob().getX(), golem.asMob().getY(), golem.asMob().getZ(),
                 SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.NEUTRAL, 0.5F, 1.0F);
-
-        GolemBackpackSyncPacket packet = new GolemBackpackSyncPacket(
-                golem.asMob().getId(), GolemBackpackSyncPacket.STATUS_NO_BACKPACK, 0);
-        PacketDistributor.sendToPlayersTrackingEntity(golem.asMob(), packet);
     }
 
     /**

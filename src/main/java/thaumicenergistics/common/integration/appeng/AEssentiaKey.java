@@ -135,6 +135,11 @@ public final class AEssentiaKey extends AEKey {
     }
 
     public static AEssentiaKey of(ResourceLocation id) {
+        var known = EssentiaKeys.find(id);
+        return known != null ? known : intern(id);
+    }
+
+    static AEssentiaKey intern(ResourceLocation id) {
         return CACHE.intern(new AEssentiaKey(id));
     }
 }

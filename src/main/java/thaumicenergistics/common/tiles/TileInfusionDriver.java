@@ -60,6 +60,10 @@ public class TileInfusionDriver extends TileInfusionProvider {
     private static final String NBT_OWNER_NAME = "DriverOwnerName";
     private static final String NBT_RESEARCH = "DriverResearch";
     private static final String NBT_STATUS = "DriverStatus";
+    private static final String NBT_JOB = "DriverJob";
+    private static final String NBT_CANCEL = "DriverCancel";
+    private static final int SETTLE_TICKS = 100;
+    private static final int CANCEL_TRIES = 60;
     private static final int RECOVER_INTERVAL = 10;
 
     private Phase phase = Phase.IDLE;
@@ -73,8 +77,14 @@ public class TileInfusionDriver extends TileInfusionProvider {
     /** The owner's completed research, kept while the owner is offline. */
     private final Set<String> ownerResearch = new LinkedHashSet<>();
     private String status = "idle";
-    /** The crafting job this pattern belongs to, when a crafting CPU pushed it; not kept across a reload. */
+    /** The crafting job this pattern belongs to, when a crafting CPU pushed it. After a reload only the id is left. */
     @Nullable private appeng.api.networking.crafting.ICraftingLink jobLink;
+    @Nullable private UUID jobId;
+    /** Failed jobs whose CPU was not loaded yet, to cancel once it is. */
+    private final Set<UUID> cancelLater = new LinkedHashSet<>();
+    private int cancelTries;
+    /** Ticks left after a load in which a missing matrix or network only means it is not loaded yet. */
+    private int settling;
 
     private final MEStorage intake = new MEStorage() {
         @Override
@@ -162,6 +172,7 @@ public class TileInfusionDriver extends TileInfusionProvider {
         if (mode == Actionable.MODULATE) {
             if (this.placed.isEmpty()) {
                 this.jobLink = thaumicenergistics.common.crafting.CraftJobContext.current();
+                this.jobId = this.jobLink == null ? null : this.jobLink.getCraftingID();
             }
             for (int i = 0; i < taken; i++) {
                 IInfusionPedestal pedestal = free.get(i);
@@ -301,9 +312,19 @@ public class TileInfusionDriver extends TileInfusionProvider {
         if (now % 100 == 0 && this.owner != null && server.getPlayerByUUID(this.owner) instanceof Player online) {
             refreshResearch(online);
         }
+        if (!this.cancelLater.isEmpty() && now % 20 == 0) {
+            cancelWaiting();
+        }
+        if (this.settling > 0) {
+            this.settling--;
+            if (this.phase != Phase.IDLE && (!this.mainNode.isActive() || findMatrix() == null)) {
+                return;
+            }
+        }
         switch (this.phase) {
             case LOADED -> {
-                if (this.jobLink != null && this.jobLink.isCanceled()) {
+                var link = jobLink();
+                if (link != null && link.isCanceled()) {
                     finish(server, "canceled");
                 } else if (now > this.loadedAt) {
                     start(server);
@@ -405,12 +426,53 @@ public class TileInfusionDriver extends TileInfusionProvider {
         this.phase = Phase.IDLE;
         this.loadedAt = -1;
         // A job that cannot finish here is canceled, so it does not wait forever on the crafting CPU.
-        if (!"done".equals(outcome) && this.jobLink != null && !this.jobLink.isCanceled() && !this.jobLink.isDone()) {
-            this.jobLink.cancel();
+        if (!"done".equals(outcome) && this.jobId != null) {
+            var link = jobLink();
+            if (link == null) {
+                this.cancelLater.add(this.jobId);
+                this.cancelTries = 0;
+            } else if (!link.isCanceled() && !link.isDone()) {
+                link.cancel();
+            }
         }
         this.jobLink = null;
+        this.jobId = null;
         setStatus(outcome);
         setChanged();
+    }
+
+    @Nullable
+    private appeng.api.networking.crafting.ICraftingLink jobLink() {
+        var grid = this.mainNode.getGrid();
+        if (this.jobLink == null && this.jobId != null && grid != null) {
+            this.jobLink = thaumicenergistics.common.crafting.CraftJobLinks.find(grid, this.jobId);
+        }
+        return this.jobLink;
+    }
+
+    /** Cancels failed jobs whose CPU has loaded since; a job that does not turn up in a minute is over. */
+    private void cancelWaiting() {
+        var grid = this.mainNode.getGrid();
+        if (grid == null) {
+            return;
+        }
+        boolean changed = this.cancelLater.removeIf(id -> {
+            var link = thaumicenergistics.common.crafting.CraftJobLinks.find(grid, id);
+            if (link == null) {
+                return false;
+            }
+            if (!link.isCanceled() && !link.isDone()) {
+                link.cancel();
+            }
+            return true;
+        });
+        if (++this.cancelTries >= CANCEL_TRIES) {
+            this.cancelLater.clear();
+            changed = true;
+        }
+        if (changed) {
+            setChanged();
+        }
     }
 
     /** Instability can throw items off the pedestals; put ours back on empty ones so the infusion can go on. */
@@ -512,6 +574,14 @@ public class TileInfusionDriver extends TileInfusionProvider {
         if (this.phase != Phase.IDLE && this.placed.isEmpty()) {
             this.phase = Phase.IDLE;
         }
+        this.jobLink = null;
+        this.jobId = this.phase != Phase.IDLE && tag.hasUUID(NBT_JOB) ? tag.getUUID(NBT_JOB) : null;
+        this.cancelLater.clear();
+        for (Tag entry : tag.getList(NBT_CANCEL, Tag.TAG_INT_ARRAY)) {
+            this.cancelLater.add(NbtUtils.loadUUID(entry));
+        }
+        this.cancelTries = 0;
+        this.settling = SETTLE_TICKS;
     }
 
     private static CompoundTag wrap(Tag pos) {
@@ -544,6 +614,16 @@ public class TileInfusionDriver extends TileInfusionProvider {
         }
         tag.put(NBT_RESEARCH, research);
         tag.putString(NBT_STATUS, this.status);
+        if (this.jobId != null) {
+            tag.putUUID(NBT_JOB, this.jobId);
+        }
+        if (!this.cancelLater.isEmpty()) {
+            ListTag cancel = new ListTag();
+            for (UUID id : this.cancelLater) {
+                cancel.add(NbtUtils.createUUID(id));
+            }
+            tag.put(NBT_CANCEL, cancel);
+        }
     }
 
     /** A loaded job that never started returns its items when the block is broken. */

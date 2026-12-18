@@ -381,5 +381,12 @@
   "thaumicenergistics.infusion_driver.status.few_pedestals": "too few free pedestals for the last pattern; it stays in the provider",
   "thaumicenergistics.infusion_driver.status.stalled_essentia": "infusing, waiting for essentia from the network",
   "thaumicenergistics.infusion_driver.status.stalled_experience": "infusing, waiting for a player with experience nearby",
-  "thaumicenergistics.infusion_driver.status.stalled_ingredient": "infusing, a component is missing from the pedestals"
+  "thaumicenergistics.infusion_driver.status.stalled_ingredient": "infusing, a component is missing from the pedestals",
+  "config.jade.plugin_thaumicenergistics.assembler": "Arcane Assembler details",
+  "config.jade.plugin_thaumicenergistics.infusion_monitor": "Infusion Monitor details",
+  "config.jade.plugin_thaumicenergistics.infusion_driver": "Infusion Driver details",
+  "config.jade.plugin_thaumicenergistics.brain_of_probability": "Brain of Probability details",
+  "config.jade.plugin_thaumicenergistics.provider_network": "Provider network details",
+  "config.jade.plugin_thaumicenergistics.vibration_chamber": "Essentia Vibration Chamber details",
+  "config.jade.plugin_thaumicenergistics.receiver": "Receiver details"
 }

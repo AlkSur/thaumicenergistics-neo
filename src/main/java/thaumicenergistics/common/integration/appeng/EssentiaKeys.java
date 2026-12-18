@@ -1,7 +1,10 @@
 package thaumicenergistics.common.integration.appeng;
 
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 import thaumcraft.api.aspects.Aspect;
 import thaumicenergistics.common.integration.tc.AspectIds;
 
@@ -10,29 +13,38 @@ import thaumicenergistics.common.integration.tc.AspectIds;
  * O(aspects); walking a network's whole inventory costs O(every item type) (TEC-02, TEM-04).
  */
 public final class EssentiaKeys {
-    private static volatile List<AEssentiaKey> keys = List.of();
-    private static volatile int builtFrom = -1;
+    /** Built again when an addon has registered more aspects since. */
+    private record Table(int aspects, List<AEssentiaKey> keys, Map<ResourceLocation, AEssentiaKey> byId) { }
+
+    private static volatile Table table = new Table(-1, List.of(), Map.of());
 
     private EssentiaKeys() {
     }
 
     public static List<AEssentiaKey> registered() {
+        return table().keys();
+    }
+
+    /** The shared key of a registered aspect, or null when {@code id} names none. */
+    @Nullable
+    static AEssentiaKey find(ResourceLocation id) {
+        return table().byId().get(id);
+    }
+
+    private static Table table() {
+        var current = table;
         var aspects = Aspect.all();
-        if (aspects == null) return List.of();
-        int size = aspects.size();
-        if (size != builtFrom) {
-            synchronized (EssentiaKeys.class) {
-                if (size != builtFrom) {
-                    var built = new ArrayList<AEssentiaKey>(size);
-                    for (Aspect aspect : aspects.values()) {
-                        var id = AspectIds.getAspectId(aspect);
-                        if (id != null) built.add(AEssentiaKey.of(id));
-                    }
-                    keys = List.copyOf(built);
-                    builtFrom = size;
+        if (aspects.size() == current.aspects()) return current;
+        synchronized (EssentiaKeys.class) {
+            if (aspects.size() != table.aspects()) {
+                var byId = new LinkedHashMap<ResourceLocation, AEssentiaKey>();
+                for (Aspect aspect : aspects.values()) {
+                    var id = AspectIds.getAspectId(aspect);
+                    if (id != null) byId.computeIfAbsent(id, AEssentiaKey::intern);
                 }
+                table = new Table(aspects.size(), List.copyOf(byId.values()), byId);
             }
+            return table;
         }
-        return keys;
     }
 }

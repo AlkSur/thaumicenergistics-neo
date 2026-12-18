@@ -1,10 +1,13 @@
 package thaumicenergistics.common.entities;
 
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -12,6 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -38,9 +43,15 @@ public final class GolemBackpackTickHandler {
     private static final int NETWORK_COOLDOWN = 20;
 
     /**
-     * 同步状态冷却时间（tick），与 1.7.10 的 18 tick 一致。
+     * What the clients were last told about each golem, and when it next uses the network. Server thread only;
+     * after a reload the golem simply starts over.
      */
-    private static final int SYNC_COOLDOWN = 18;
+    private static final Map<IGolem, State> STATES = new WeakHashMap<>();
+
+    private static final class State {
+        private int nextWork;
+        @Nullable private GolemBackpackSyncPacket sent;
+    }
 
     private GolemBackpackTickHandler() {
     }
@@ -56,38 +67,25 @@ public final class GolemBackpackTickHandler {
         }
 
         if (!GolemBackpackHandler.hasBackpack(golem)) {
-            // 无背包：状态置位后补发一次 STATUS_NO_BACKPACK，清除客户端残留渲染
-            var pd = golem.asMob().getPersistentData();
-            if (!pd.getBoolean("ThEWifiNoBackpackSynced")) {
-                pd.putBoolean("ThEWifiNoBackpackSynced", true);
-                PacketDistributor.sendToPlayersTrackingEntity(golem.asMob(),
-                        new GolemBackpackSyncPacket(golem.asMob().getId(),
-                                GolemBackpackSyncPacket.STATUS_NO_BACKPACK, 0));
-            }
+            forget(golem);
             return;
         }
-        // 有背包：清除无背包标记，允许下次卸载后再同步
-        golem.asMob().getPersistentData().remove("ThEWifiNoBackpackSynced");
 
         GlobalPos linkTarget = GolemBackpackHandler.getBackpackLink(golem);
         if (linkTarget == null) {
             return;
         }
 
-        // 同步背包连接状态到客户端（每 SYNC_COOLDOWN tick 一次）
-        syncBackpackStatus(golem, linkTarget);
-
-        // 冷却检查：使用傀儡的 persistentData 存储冷却计时器
-        int cooldown = golem.asMob().getPersistentData().getInt("ThEWifiCooldown");
-        if (cooldown > 0) {
-            golem.asMob().getPersistentData().putInt("ThEWifiCooldown", cooldown - 1);
+        State state = STATES.computeIfAbsent(golem, ignored -> new State());
+        if (golem.asMob().tickCount < state.nextWork) {
             return;
         }
-
-        golem.asMob().getPersistentData().putInt("ThEWifiCooldown", NETWORK_COOLDOWN);
+        state.nextWork = golem.asMob().tickCount + NETWORK_COOLDOWN;
 
         WirelessAELinkGolem link = new WirelessAELinkGolem(golem, linkTarget);
-        if (!link.isConnected()) {
+        boolean connected = link.isConnected();
+        syncBackpackStatus(golem, state, connected);
+        if (!connected) {
             return;
         }
 
@@ -101,6 +99,28 @@ public final class GolemBackpackTickHandler {
             case 6 -> doEssentia(golem, link);
             default -> {}
         }
+    }
+
+    /** The golem has no backpack any more: tell the clients that drew one. */
+    static void forget(IGolem golem) {
+        State state = STATES.isEmpty() ? null : STATES.remove(golem);
+        if (state != null && state.sent != null) {
+            PacketDistributor.sendToPlayersTrackingEntity(golem.asMob(), new GolemBackpackSyncPacket(
+                    golem.asMob().getId(), GolemBackpackSyncPacket.STATUS_NO_BACKPACK, 0));
+        }
+    }
+
+    /** Changes are sent once, so a player who comes near later gets the current state here. */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (!(event.getTarget() instanceof IGolem golem) || !(event.getEntity() instanceof ServerPlayer player)) return;
+        State state = STATES.get(golem);
+        if (state != null && state.sent != null) PacketDistributor.sendToPlayer(player, state.sent);
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        STATES.clear();
     }
 
     /**
@@ -190,7 +210,7 @@ public final class GolemBackpackTickHandler {
 
     @Nullable
     private static Container containerAt(Level level, BlockPos pos) {
-        BlockEntity be = level.getBlockEntity(pos);
+        BlockEntity be = level.isLoaded(pos) ? level.getBlockEntity(pos) : null;
         if (be instanceof Container container) {
             return container;
         }
@@ -228,27 +248,13 @@ public final class GolemBackpackTickHandler {
         return false;
     }
 
-    /**
-     * 每 SYNC_COOLDOWN tick 发送背包连接状态 S2C 包（替代 1.7.10 DataWatcher 同步）。
-     */
-    private static void syncBackpackStatus(IGolem golem, GlobalPos linkTarget) {
-        int syncCooldown = golem.asMob().getPersistentData().getInt("ThEWifiSyncCooldown");
-        if (syncCooldown > 0) {
-            golem.asMob().getPersistentData().putInt("ThEWifiSyncCooldown", syncCooldown - 1);
-            return;
-        }
-        golem.asMob().getPersistentData().putInt("ThEWifiSyncCooldown", SYNC_COOLDOWN);
-
-        WirelessAELinkGolem link = new WirelessAELinkGolem(golem, linkTarget);
-        boolean inRange = link.isConnected();
-        int status = inRange
-                ? GolemBackpackSyncPacket.STATUS_IN_RANGE
-                : GolemBackpackSyncPacket.STATUS_OUT_OF_RANGE;
-
-        BackpackSkins skin = GolemBackpackHandler.getBackpackSkin(golem);
-
-        GolemBackpackSyncPacket packet = new GolemBackpackSyncPacket(
-                golem.asMob().getId(), status, skin.ordinal());
+    /** 背包连接状态或皮肤有变化时通知客户端（替代 1.7.10 DataWatcher 同步）。 */
+    private static void syncBackpackStatus(IGolem golem, State state, boolean connected) {
+        var packet = new GolemBackpackSyncPacket(golem.asMob().getId(),
+                connected ? GolemBackpackSyncPacket.STATUS_IN_RANGE : GolemBackpackSyncPacket.STATUS_OUT_OF_RANGE,
+                GolemBackpackHandler.getBackpackSkin(golem).ordinal());
+        if (packet.equals(state.sent)) return;
+        state.sent = packet;
         PacketDistributor.sendToPlayersTrackingEntity(golem.asMob(), packet);
     }
 

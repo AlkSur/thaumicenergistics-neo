@@ -1,12 +1,7 @@
 package thaumicenergistics.common.container;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -14,7 +9,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -23,8 +17,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.crafting.IArcaneRecipe;
-import thaumcraft.api.crafting.ShapedArcaneRecipe;
-import thaumcraft.api.crafting.ShapelessArcaneRecipe;
 import thaumcraft.api.research.ResearchApi;
 import thaumicenergistics.common.container.slot.GhostSlot;
 import thaumicenergistics.common.container.slot.ReadOnlySlot;
@@ -271,7 +263,7 @@ public class ContainerKnowledgeInscriber extends AbstractContainerMenu {
             if (recipe instanceof IArcaneRecipe arcaneRecipe) {
                 arcaneCount++;
                 try {
-                    if (gridMatches(arcaneRecipe, craftingContainer)) {
+                    if (arcaneRecipe.matchesItems(craftingContainer, level, playerInv.player)) {
                         return arcaneRecipe;
                     }
                 } catch (Exception e) {
@@ -279,81 +271,6 @@ public class ContainerKnowledgeInscriber extends AbstractContainerMenu {
             }
         }
         return null;
-    }
-
-    private boolean gridMatches(IArcaneRecipe recipe, SimpleContainer inv) {
-        if (recipe instanceof ShapedArcaneRecipe shaped) {
-            for (int x = 0; x <= 3 - shaped.width; x++) {
-                for (int y = 0; y <= 3 - shaped.height; y++) {
-                    if (checkShaped(shaped, inv, x, y, false) || checkShaped(shaped, inv, x, y, true)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-        if (recipe instanceof ShapelessArcaneRecipe shapeless) {
-            ArrayList<Object> required = new ArrayList<>(shapeless.getInput());
-            for (int slot = 0; slot < 9; slot++) {
-                ItemStack stack = inv.getItem(slot);
-                if (stack.isEmpty()) continue;
-                Iterator<Object> it = required.iterator();
-                boolean inRecipe = false;
-                while (it.hasNext()) {
-                    Object next = it.next();
-                    if (ingredientMatches(next, stack)) {
-                        inRecipe = true;
-                        it.remove();
-                        break;
-                    }
-                }
-                if (!inRecipe) return false;
-            }
-            return required.isEmpty();
-        }
-        return recipe.matches(inv, playerInv.player.level(), playerInv.player);
-    }
-
-    private boolean checkShaped(ShapedArcaneRecipe recipe, SimpleContainer inv, int startX, int startY, boolean mirror) {
-        for (int x = 0; x < 3; x++) {
-            for (int y = 0; y < 3; y++) {
-                int subX = x - startX;
-                int subY = y - startY;
-                Object target = null;
-                if (subX >= 0 && subY >= 0 && subX < recipe.width && subY < recipe.height) {
-                    target = mirror
-                            ? recipe.input[recipe.width - subX - 1 + subY * recipe.width]
-                            : recipe.input[subX + subY * recipe.width];
-                }
-                if (ingredientMatches(target, inv.getItem(x + y * 3))) continue;
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean ingredientMatches(Object target, ItemStack input) {
-        if (target == null) return input.isEmpty();
-        if (target instanceof ItemStack t) return stackMatches(t, input);
-        if (target instanceof List<?> list) {
-            for (Object alt : list) {
-                if (alt instanceof ItemStack s && stackMatches(s, input)) return true;
-            }
-            return false;
-        }
-        if (target instanceof TagKey<?> tag && tag.isFor(Registries.ITEM)) {
-            @SuppressWarnings("unchecked")
-            TagKey<Item> itemTag = (TagKey<Item>) tag;
-            return !input.isEmpty() && input.is(itemTag);
-        }
-        return false;
-    }
-
-    private static boolean stackMatches(ItemStack target, ItemStack input) {
-        if (input.isEmpty()) return target.isEmpty();
-        if (target.isEmpty()) return false;
-        return target.getItem() == input.getItem()
-                && (target.getComponentsPatch().isEmpty() || ItemStack.isSameItemSameComponents(target, input));
     }
 
     private void sendSaveState() {
